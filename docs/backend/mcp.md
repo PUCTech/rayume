@@ -50,7 +50,7 @@ or any client with an `mcp.json`: `{"mcpServers": {"rayume": {"url": "https://ap
 - **Rayume AI is left in** `import_cv`, `save_job` (keywords and fit), `add_experience` without `data`, `translate_resume`, and `get_tailoring_brief` once per change when the Master Resume is in the other language. No tool writes a resume with it.
 - **Answers have shapes of their own**, not the REST ones: only what a model uses, ids named like the argument that takes them (`job_id`), long lists with `total`, `limit` and `offset`. They must match the published output schema, because clients refuse an answer that doesn't; `tests/test_mcp.py` checks every call.
 - **A failed call says what to do next** (`HINTS`). Its text can quote the user's draft, so the SDK's log of it is off.
-- **`destructiveHint`** is true where no older version keeps what is replaced; Claude's and ChatGPT's directories ask for all three hints on every tool.
+- **`destructiveHint`** is true where a call can delete something, even if it can be undone, or replace what no older version keeps; Claude's and ChatGPT's directories ask for all three hints on every tool.
 - **No tool deletes** a job, a resume, an experience or the account; the consent page promises it. `remove_event` takes a date off the calendar: interviews get called off, and News has to be able to.
 
 ## Connect Rayume (OAuth)

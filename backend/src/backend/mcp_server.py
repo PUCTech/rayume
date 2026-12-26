@@ -84,7 +84,7 @@ mcp = MCPServer(
 
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
-# replaces something no older version keeps, so an app asks first
+# deletes something, or may replace what no older version keeps, so an app asks first
 OVERWRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 # what our views may call too, in ChatGPT's words; MCP Apps lets a view call any tool
 CALLABLE = {"openai/widgetAccessible": True}
@@ -757,7 +757,7 @@ class InterviewSheet(BaseModel):
     made_on: date
 
 
-@mcp.tool(title="Prepare for interview", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False), meta=CALLABLE)
+@mcp.tool(title="Prepare for interview", annotations=OVERWRITE, meta=CALLABLE)  # `again` replaces the sheet
 async def prepare_interview(job_id: JobId, again: Annotated[bool, Field(description="Write it anew, after the Master Resume or the job changed")] = False) -> InterviewSheet:
     """The interview sheet for a saved job: the questions to expect, which of the user's own lines answers each, what they
     will be asked about and don't have, and what to ask back. Rayume's AI writes it the first time, in up to a minute, and
@@ -942,7 +942,7 @@ class NewsAnswer(BaseModel):
     problems: list[str] = Field(description="What wasn't recorded, and why: fix and send only those")
 
 
-@mcp.tool(title="Record news", annotations=WRITE)
+@mcp.tool(title="Record news", annotations=OVERWRITE)  # a cancelled interview leaves the calendar
 async def record_news(
     news: Annotated[list[NewsItem], Field(max_length=50, description="One per message. Empty when a look at the email found nothing new")],
     checked_email: Annotated[bool, Field(description="True when you looked through the user's email, so the next look starts from today")] = False,
