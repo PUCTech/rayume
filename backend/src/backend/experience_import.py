@@ -12,6 +12,7 @@ from html import escape
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from . import ai
+from .exam_codes import exam_code
 from .experience_refine import link_in, remove_new_contacts, strip_new_contacts
 from .models import ExperienceType
 from .languages import VOICE, first_person
@@ -226,7 +227,8 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
         data = data.model_copy(update={"url": link_in(entry.type, entry.source)})
         data = ai.fill_dates(data, entry.source)  # the model sometimes drops dates its lines plainly give
         # the CV's lines become raw_text, so /refine can run on the entry later; "" when the model gave none
-        entries.append((entry.type, entry.source.strip(), data.model_dump(mode="json")))
+        saved = data.model_dump(mode="json")
+        entries.append((entry.type, entry.source.strip(), saved | {"code": exam_code(entry.type, saved)}))
 
     if not _has_summary(out.profile.summary_source, cv, out.entries):
         out.profile.summary = None

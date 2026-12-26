@@ -62,8 +62,12 @@ const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((
 // the dates at the line's right edge; when the line has no room left for them, whole on a line of their own
 const atRight = (when: string) => (when ? `\\hfill\\allowbreak\\hspace*{\\fill}\\mbox{${t(when)}}` : "");
 const role = (e: ResumeEntry, lang?: ResumeLang) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e, lang))}}`;
+// a certification's name with its exam's code (latex.py's certified), and the two read back from it
+const certified = ({ title, code }: ResumeEntry) => (!code ? title : title.endsWith(")") ? `${title.slice(0, -1)}, ${code})` : `${title} (${code})`);
+const uncertified = (v: string, e: ResumeEntry) =>
+  !e.code ? { title: v } : v.endsWith(` (${e.code})`) ? { title: v.slice(0, -e.code.length - 3) } : v.endsWith(`, ${e.code})`) ? { title: `${v.slice(0, -e.code.length - 3)})` } : { title: v, code: null };
 // a title with a page of its own (a certification's verification) is underlined, as the header's links are, and withDoc links it
-const linked = (e: ResumeEntry) => (e.url ? `\\underline{${t(e.title)}}` : t(e.title));
+const linked = (e: ResumeEntry) => (e.url ? `\\underline{${t(certified(e))}}` : t(certified(e)));
 const heads: Record<Shape, (e: ResumeEntry, lang?: ResumeLang) => string> = {
   professional: role,
   volunteering: role,
@@ -97,7 +101,7 @@ export const entriesOf = (c: ResumeContent): Entry[] =>
   ordered(c).map(({ e, i }) => ({
     id: `e${i}`,
     type: e.type,
-    title: e.title,
+    title: e.type === "certification" ? certified(e) : e.title,
     organization: e.organization ?? "",
     start: e.start ?? "",
     end: e.end,
@@ -115,7 +119,7 @@ export const startDoc = (c: ResumeContent): Doc => ({
   runs: {},
   added: [],
   projects: [],
-  links: Object.fromEntries([[linkKey(c.profile.email), `mailto:${c.profile.email}`], ...c.entries.flatMap((e) => (e.type === "certification" && e.url ? [[linkKey(e.title), e.url]] : [])), ...c.profile.links.map((l) => [linkKey(l.label), l.url])]),
+  links: Object.fromEntries([[linkKey(c.profile.email), `mailto:${c.profile.email}`], ...c.entries.flatMap((e) => (e.type === "certification" && e.url ? [[linkKey(certified(e)), e.url]] : [])), ...c.profile.links.map((l) => [linkKey(l.label), l.url])]),
   // the saved font, size and margins; the toolbar's "" (the template's own) is the API's null
   setup: Object.fromEntries(Object.entries(c.setup ?? {}).filter(([, v]) => v)),
   lang: c.language ?? undefined,
@@ -147,7 +151,7 @@ const fieldsOf: Record<Shape, (e: ResumeEntry) => [string, string][]> = {
   project: (e) => [["title", e.title], ["stack", e.hard_skills.join(", ")]],
   education: (e) => fieldsOf.professional(e),
   award: (e) => [["title", e.title], ["organization", e.organization ?? ""], ["dates", datesOf(e)]],
-  certification: (e) => [["title", e.title], ["organization", e.organization ?? ""], ["date", month(e.start)]],
+  certification: (e) => [["title", certified(e)], ["organization", e.organization ?? ""], ["date", month(e.start)]],
 };
 // an entry with its texts as the page now has them: the form's fields in the order the body writes them,
 // the empty ones left out (outline skips them too); a text that doesn't read back leaves its field as it was
@@ -164,7 +168,7 @@ function written(e: ResumeEntry, fields: string[], under?: ResumeEntry): ResumeE
       const d = loose(v);
       if (d) Object.assign(next, name === "date" ? { start: d.start, end: null } : d);
     } else if (name === "stack") next.hard_skills = split(v);
-    else if (name === "title") next.title = v || e.title;
+    else if (name === "title") Object.assign(next, !v ? {} : shape(e) === "certification" ? uncertified(v, e) : { title: v });
     else (next as Record<string, unknown>)[name] = v || null;
   });
   return next;

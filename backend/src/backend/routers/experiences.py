@@ -11,6 +11,7 @@ from ..caps import check_room
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
+from ..exam_codes import exam_code
 from ..languages import master_language
 from ..models import Experience, ExperienceType, Log, LogLevel, User
 from ..rate_limits import count_try
@@ -131,6 +132,7 @@ def create_experience(body: ExperienceCreate, user: CurrentUser, db: Session = D
     call = None
     if body.data is not None:
         data = body.data.model_dump(mode="json")
+        data["code"] = data["code"] or exam_code(body.type, data)
     else:
         with ai_call(db, user, "refine", "refine_failed") as call:
             data, usage, stripped = experience_refine.refine_experience(body.type, body.raw_text)
@@ -168,7 +170,15 @@ def update_experience(public_id: str, body: ExperienceUpdate, user: CurrentUser,
     if not body:
         return experience
     for field, value in body.items():
-        setattr(experience, field, value.model_dump(mode="json") if field == "data" else value)
+        if field == "data":
+            old, sent = experience.data, "code" in value.model_fields_set
+            value = value.model_dump(mode="json")
+            # another exam or month has another code; else it's the one they had, wrote or cleared
+            if (value["title"], value["start"]) != (old["title"], old.get("start")) and (not sent or value["code"] in (None, old.get("code"))):
+                value["code"] = exam_code(experience.type, value)
+            elif not sent:
+                value["code"] = old.get("code")
+        setattr(experience, field, value)
     db.add(updated_log(user, experience, list(body)))
     db.flush()
     snapshot = ExperienceOut.model_validate(experience)
@@ -196,7 +206,7 @@ def refine_experience(public_id: str, user: CurrentUser, db: Session = Depends(g
         raise HTTPException(409, "experience_changed")
     call.entity_id = experience.id
     # the heading and the link the user gave it stay, unless their words name another
-    experience.data = data | {k: data.get(k) or experience.data.get(k) for k in ("section", "url")}
+    experience.data = data | {k: data.get(k) or experience.data.get(k) for k in ("section", "url", "code")}
     db.add(updated_log(user, experience, ["data"]))
     db.flush()
     snapshot = ExperienceOut.model_validate(experience)

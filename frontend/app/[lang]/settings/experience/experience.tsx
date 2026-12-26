@@ -83,6 +83,7 @@ const text = copy({
     ownWordsLabel: "In your own words, for Rewrite with Rayume (optional)",
     addBullet: "Add bullet",
     link: "Verification link (optional)",
+    code: "Exam code (optional)",
     badLink: "That link doesn't open a page. Copy it from the browser's address bar.",
     section: "Section (optional)",
     sectionPlaceholder: (usual: string) => `${usual}, or a name like Hackathons`,
@@ -126,6 +127,7 @@ const text = copy({
     changed: "Este item mudou enquanto a IA escrevia, então a sua versão ficou. Tente de novo.",
     ai: "O Rayume não conseguiu escrever isso agora. Nada foi salvo; tente de novo daqui a pouco.",
     link: "Link de verificação (opcional)",
+    code: "Código do exame (opcional)",
     badLink: "Esse link não abre uma página. Copie da barra de endereço do navegador.",
     tooLong: (title: number, bullet: number, skill: number) => `Algo está longo demais: títulos aceitam ${title} caracteres, tópicos ${bullet} e habilidades ${skill}.`,
     failed: "Não deu para salvar essa mudança. Tente de novo.",
@@ -737,6 +739,9 @@ function Card({
           </div>
           {own && entry.type === "certification" && <Labeled label={t.link}>
             <Text value={d.url ?? ""} label={t.link} placeholder="https://www.credly.com/badges/" maxLength={caps.url} late empty onSave={(v) => edit((x) => ((v.trim() || null) === (x.url ?? null) ? x : { ...x, url: v.trim() || null }))} />
+          </Labeled>}
+          {own && entry.type === "certification" && <Labeled label={t.code}>
+            <Text value={d.code ?? ""} label={t.code} placeholder="CLF-C02" maxLength={caps.code} empty onSave={(v) => edit((x) => ({ ...x, code: tidy(v) || null }))} />
           </Labeled>}
           {own && <div>
             <span className="mb-1 block text-[12px] font-medium text-ink/70">{t.dates}</span>

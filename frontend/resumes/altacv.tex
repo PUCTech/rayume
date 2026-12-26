@@ -31,6 +31,9 @@
 \renewcommand{\itemmarker}{{\small\textbullet}}
 \renewcommand{\ratingmarker}{\faCircle}
 \setlist[itemize]{itemsep=0pt,after=\vspace{2pt}}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 
 % The shared content's commands, in AltaCV's style. The header opens the two columns; the document closes them.
 % The narrow column's sections, by the headings words.json gives them in each language; any other goes in the wide one.
@@ -57,7 +60,7 @@
   \ifresside\switchcolumn[1]\renewcommand{\cvsectionfont}{\Large\rmfamily\bfseries}\else\switchcolumn[0]\renewcommand{\cvsectionfont}{\LARGE\rmfamily\bfseries}\fi
   \cvsection{#1}}
 \newcommand{\role}[4]{%
-  \ifstrempty{#1}{}{{\color{accent}\bfseries #1\par}}
+  \ifx\relax#1\relax\else{\color{accent}\bfseries #1\par}\fi
   {\color{emphasis}#3\par}
   {\small\color{body}\ifstrempty{#4}{}{\faCalendar[regular]~#4}\ifstrempty{#2}{}{\hfill\faMapMarker~#2}\par}\smallskip}
 

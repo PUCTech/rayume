@@ -40,6 +40,9 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \usepackage{fontawesome5}
 \newcommand{\iconof}[1]{\csname icon#1\endcsname}
 \newcommand{\iconmail}{\faEnvelope}\newcommand{\iconphone}{\faPhone*}\newcommand{\iconlink}{\faLink}
@@ -47,7 +50,7 @@
 \renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{{\color{blue}##1}}\mbox{\iconof{#1}\ #2}}}
 \newcommand{\resheader}[2]{\readcontact{#2}{\centering{\Huge\bfseries #1\par}\vspace{2pt}\ifaddress{\textbf{\contactaddress}\par\vspace{5pt}}\contactlist{\quad}\par}\vspace{2pt}}
 \newcommand{\ressection}[1]{\par\leftskip=0pt\vspace{8pt}{\Large\bfseries #1\par}\nobreak\vspace{2.5pt}\hrule\nobreak\vspace{4pt}\vspace{2.5pt}\leftskip=0pt}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax\textbf{#3}\else\textbf{#1},\ {\itshape\color{blue}#3}\fi\hfill\if\relax\detokenize{#2}\relax\else\textbf{#2}\ \ \fi{\itshape #4}\par}
+\newcommand{\role}[4]{\ifx\relax#1\relax\ifx\relax#1\empty{\itshape\color{blue}#3}\else\textbf{#3}\fi\else\textbf{#1},\ {\itshape\color{blue}#3}\fi\hfill\if\relax\detokenize{#2}\relax\else\textbf{#2}\ \ \fi{\itshape #4}\par}
 \setlist[itemize]{leftmargin=1.5em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,before=\small,itemsep=2pt}
 
 \begin{document}

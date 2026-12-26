@@ -41,6 +41,9 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \definecolor{sepia}{HTML}{671800}
 \usepackage{fontawesome5}
 \newcommand{\iconof}[1]{\csname icon#1\endcsname}
@@ -50,7 +53,7 @@
 \renewcommand{\iconmail}{\faEnvelope[regular]}\renewcommand{\iconphone}{\faIcon{mobile-alt}}
 \newcommand{\ressection}[1]{\par\vspace{11pt}{\color{sepia}\large\interheavy\MakeUppercase{#1}}~{\color{gray}\leaders\hrule height 0.75ex depth -0.6ex\hfill}\null\par\nobreak\vspace{3pt}}
 \newcommand{\resheader}[2]{\readcontact{#2}{\centering{\fontsize{28}{28}\selectfont #1\par}\vspace{12pt}\small\ifaddress{{\color{gray}\faMapMarker*}\ \contactaddress\quad}\contactlist{\quad}\par}\vspace{0pt}}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax\textbf{#3}\hfill #4\par\else\textbf{#1}\hfill #4\par{\color{gray}\bfseries #3\par}\fi\if\relax\detokenize{#2}\relax\else{\color{gray}#2\par}\fi}
+\newcommand{\role}[4]{\ifx\relax#1\relax\ifx\relax#1\empty{\color{gray}\bfseries #3}\else\textbf{#3}\fi\hfill #4\par\else\textbf{#1}\hfill #4\par{\color{gray}\bfseries #3\par}\fi\if\relax\detokenize{#2}\relax\else{\color{gray}#2\par}\fi}
 \setlist[itemize]{leftmargin=2.2em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt}
 
 \begin{document}

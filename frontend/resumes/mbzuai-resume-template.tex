@@ -21,7 +21,7 @@
 \newcommand{\resheader}[2]{{\Huge\bfseries\color{titleblue}#1}\par\vspace{5pt}{\small #2}\par}
 \newcommand{\ressection}[1]{\par\vspace{7pt}{\Large\bfseries\color{titleblue}#1}\par\vspace{2pt}}
 % The organization comes first and in a font of its own: the editor finds an entry on the page by it.
-\newcommand{\role}[4]{\ifx\relax#1\relax{\bfseries\color{roleblue}#3}\hfill #4\par\else{\bfseries\color{roleblue}#1}\hfill #4\par\textit{#3}\hfill\textit{#2}\par\fi}
+\newcommand{\role}[4]{\ifx\relax#1\relax\ifx\relax#1\empty\textit{#3}\else{\bfseries\color{roleblue}#3}\fi\hfill #4\par\else{\bfseries\color{roleblue}#1}\hfill #4\par\textit{#3}\hfill\textit{#2}\par\fi}
 
 \begin{document}
 \color{darktext}

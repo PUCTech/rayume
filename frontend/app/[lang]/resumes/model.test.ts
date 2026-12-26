@@ -112,7 +112,7 @@ describe("one employer, two roles", () => {
   const lines = entriesOf(two).flatMap((e) => e.bullets);
 
   it("names the employer once, and again for another city", () => {
-    expect([...withDoc(tex, doc, lines).matchAll(/\\role\{(.*?)\}\{(.*?)\}\{(.*?)\}/g)].map((m) => m.slice(1, 4))).toEqual([["Acme", "São Paulo, BR", "Backend Developer"], ["", "", "Intern"], ["Acme", "Natal, BR", "Trainee"], ["PUC-SP", "", "B.S. in Computer Science"]]);
+    expect([...withDoc(tex, doc, lines).matchAll(/\\role\{(.*?)\}\{(.*?)\}\{(.*?)\}/g)].map((m) => m.slice(1, 4))).toEqual([["Acme", "São Paulo, BR", "Backend Developer"], ["\\relax", "", "Intern"], ["Acme", "Natal, BR", "Trainee"], ["PUC-SP", "", "B.S. in Computer Science"]]);
   });
 
   it("reads both roles back whole, renamed with their employer", () => {
@@ -142,6 +142,20 @@ describe("a certification's link", () => {
     const field = outline(tex, doc, []).find((s) => s.title === "Certifications")!.groups[0].fields[0];
     expect(field.link).toBeTruthy();
     expect(fold(c, tex, { ...doc, links: { ...doc.links, [field.was]: "" } }).content.entries[4].url).toBeNull();
+  });
+});
+
+describe("a certification's exam code", () => {
+  it.each([["AWS Cloud Practitioner", "AWS Cloud Practitioner (CLF-C02)"], ["Practitioner (CCP)", "Practitioner (CCP, CLF-C02)"]])("prints after %s, and is read back, renamed or taken off", (title, printed) => {
+    const cert = { ...base.entries[4], title, code: "CLF-C02", url: "https://www.credly.com/badges/a_1" };
+    const c: ResumeContent = { ...base, entries: [...base.entries.slice(0, 4), cert] };
+    const [tex, doc] = [buildBody(c), startDoc(c)];
+    expect(withDoc(tex, doc, [])).toContain(`{\\underline{${printed}}}`);
+    expect(fold(c, tex, doc).content.entries[4]).toEqual(cert);
+    const field = outline(tex, doc, []).find((s) => s.title === "Certifications")!.groups[0].fields[0];
+    const typed = (v: string) => fold(c, tex, { ...doc, runs: { [field.key]: v } }).content.entries[4];
+    expect(typed("Cloud (CLF-C02)")).toMatchObject({ title: "Cloud", code: "CLF-C02" });
+    expect(typed("Cloud")).toMatchObject({ title: "Cloud", code: null });
   });
 });
 

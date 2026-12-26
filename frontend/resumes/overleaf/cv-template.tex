@@ -40,11 +40,14 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{##1}#2}}
 \newcommand{\resheader}[2]{\readcontact{#2}{\centering{\Large\bfseries #1\par}{\large Curriculum Vitae\par}}\vspace{10pt}\textbf{Contact Information}\par\contactall{\\}\par}
 \newcommand{\ressection}[1]{\par\vspace{0.22in}{\centering\bfseries\MakeUppercase{#1}\par}\nobreak\vspace{12pt}}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax
-  {\bfseries #3}\hfill{ #4}\par\if\relax\detokenize{#2}\relax\else{ #2}\par\fi
+\newcommand{\role}[4]{\ifx\relax#1\relax
+  \ifx\relax#1\empty{ #3}\else{\bfseries #3}\fi\hfill{ #4}\par\if\relax\detokenize{#2}\relax\else{ #2}\par\fi
   \else{\bfseries #1}\hfill{ #4}\par{ #3}\hfill{ #2}\par\fi}
 \setlist[itemize]{leftmargin=2em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,topsep=6pt}
 

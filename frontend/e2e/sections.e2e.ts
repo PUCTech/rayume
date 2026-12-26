@@ -117,6 +117,15 @@ for (const [width, lang] of [[390, "en"], [1440, "en"], [390, "pt-BR"], [1440, "
     const saved = page.getByRole("region", { name: pt ? "Certificações" : "Certifications" });
     await saved.getByRole("button", { name: /AWS Cloud Practitioner/ }).click();
     await expect(saved.getByLabel(pt ? "Link de verificação (opcional)" : "Verification link (optional)")).toHaveValue("https://credly.com/badges/abc");
+    // the API knows the exam's code; one the person writes stays
+    const code = saved.getByLabel(pt ? "Código do exame (opcional)" : "Exam code (optional)");
+    await expect(code).toHaveValue(/^CLF-C\d\d$/);
+    await code.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `.e2e/look/certification-code-${width}-${lang}.png` });
+    await code.fill("CLF-C01");
+    const kept = page.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes("/experiences/"));
+    await code.blur();
+    expect((await (await kept).json()).data.code).toBe("CLF-C01");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 }

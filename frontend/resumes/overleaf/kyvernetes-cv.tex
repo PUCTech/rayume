@@ -40,6 +40,9 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \definecolor{deep}{HTML}{005389}
 \definecolor{link}{HTML}{032BC6}
 \newcommand{\cell}[1]{\sbox0{#1}\ifdim\wd0<0.48\linewidth\makebox[0.5\linewidth][l]{\usebox0}\else\mbox{\usebox0\ }\fi\allowbreak}
@@ -50,8 +53,8 @@
 \renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{{\color{link}##1}}\cell{\iconof{#1}\ \ #2}}}
 \newcommand{\resheader}[2]{\readcontact{#2}\begin{minipage}[c]{0.48\textwidth}\raggedright \fontsize{31}{34}\selectfont\bfseries\color{deep} #1\par\end{minipage}\begin{minipage}[c]{\dimexpr\textwidth-0.48\textwidth}\raggedright \small\contactlist{}\ifaddress{\cell{\faFlag\ \ \contactaddress}}\end{minipage}\par\vspace{6pt}}
 \newcommand{\ressection}[1]{\par\leftskip=0pt\vspace{8pt}{\bfseries\itshape\color{deep} #1\par}\nobreak\vspace{2.5pt}{\color{deep}\hrule}\nobreak\vspace{5pt}\vspace{2.5pt}\leftskip=0.23in}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax
-  {\bfseries #3}\hfill{\itshape #4}\par\if\relax\detokenize{#2}\relax\else{\itshape #2}\par\fi
+\newcommand{\role}[4]{\ifx\relax#1\relax
+  \ifx\relax#1\empty{\itshape #3}\else{\bfseries #3}\fi\hfill{\itshape #4}\par\if\relax\detokenize{#2}\relax\else{\itshape #2}\par\fi
   \else{\bfseries #1}\hfill{\itshape #4}\par{\itshape #3}\hfill{\itshape #2}\par\fi}
 \setlist[itemize]{leftmargin=0.53in,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,topsep=4pt}
 

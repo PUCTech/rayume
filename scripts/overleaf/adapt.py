@@ -60,6 +60,9 @@ CONTACT = r"""
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 """
 # a section's icon goes by its heading, in every language words.json has
 def section_icons():
@@ -107,10 +110,10 @@ def title(style, before="6pt", after="3pt", rule="", indent="0pt", text="#1"):
 def role(a, b, c, d, gap="", first="dates"):
     """An entry's two lines, each part's style: organization and what stands right of it, title and what stands right of
     it. first: what the first line has on the right. The organization comes first, as the editor finds an entry by it;
-    an entry with none puts its title there."""
+    an entry with none puts its title there, and a second role under one (latex.py's SAME) is set as a title is."""
     right, under = ("#4", "#2") if first == "dates" else ("#2", "#4")
-    return (f"\\newcommand{{\\role}}[4]{{{gap}\\if\\relax\\detokenize{{#1}}\\relax\n"
-            f"  {{{a} #3}}\\hfill{{{b} #4}}\\par\\if\\relax\\detokenize{{#2}}\\relax\\else{{{c} #2}}\\par\\fi\n"
+    return (f"\\newcommand{{\\role}}[4]{{{gap}\\ifx\\relax#1\\relax\n"
+            f"  \\ifx\\relax#1\\empty{{{c} #3}}\\else{{{a} #3}}\\fi\\hfill{{{b} #4}}\\par\\if\\relax\\detokenize{{#2}}\\relax\\else{{{c} #2}}\\par\\fi\n"
             f"  \\else{{{a} #1}}\\hfill{{{b} {right}}}\\par{{{c} #3}}\\hfill{{{d} {under}}}\\par\\fi}}\n")
 
 
@@ -209,7 +212,7 @@ def beside(name, contact, left, valign="c"):
 
 def line(sep, title, right="", tail=""):
     """An entry on one line: the organization in bold, the title after sep, the dates at the right."""
-    return (f"\\newcommand{{\\role}}[4]{{\\if\\relax\\detokenize{{#1}}\\relax\\textbf{{#3}}\\else\\textbf{{#1}}{sep}{{{title}{' ' if title else ''}#3}}\\fi"
+    return (f"\\newcommand{{\\role}}[4]{{\\ifx\\relax#1\\relax\\ifx\\relax#1\\empty{{{title}{' ' if title else ''}#3}}\\else\\textbf{{#3}}\\fi\\else\\textbf{{#1}}{sep}{{{title}{' ' if title else ''}#3}}\\fi"
             f"\\if\\relax\\detokenize{{#2}}\\relax\\else{tail}\\fi"
             # dates that don't fit go to the next line whole, still at the right
             f"\\hfill\\penalty50\\hskip1em\\null\\nobreak\\hfill\\mbox{{{right}{' ' if right else ''}#4}}\\par}}\n")
@@ -246,7 +249,7 @@ def deedy(header, extra="", sections=""):
     return (PLAIN + colors(ink="333333", soft="5E5E5E") + "\\newfontfamily{\\raleway}{Raleway-Medium.otf}[Ligatures=TeX]\n" + extra + "\\AtBeginDocument{\\color{ink}}\n"
             + "\\newcommand{\\resheader}[2]{\\readcontact{#2}{\\centering{\\fontsize{36}{40}\\selectfont #1\\par}\\vspace{5pt}"
             "{\\raleway\\color{soft}\\contactall{ | }\\par}\\vspace{5pt}\\makebox[\\textwidth][c]{\\rule{\\paperwidth}{0.4pt}}\\par}\\vspace{4pt}" + header + "}\n"
-            + sections + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax{\\large\\bfseries #3}\\else{\\large\\bfseries\\MakeUppercase{#1}} {\\raleway| }{\\raleway #3}\\fi\\par"
+            + sections + "\\newcommand{\\role}[4]{\\ifx\\relax#1\\relax\\ifx\\relax#1\\empty{\\raleway #3}\\else{\\large\\bfseries #3}\\fi\\else{\\large\\bfseries\\MakeUppercase{#1}} {\\raleway| }{\\raleway #3}\\fi\\par"
             "{\\raleway\\small\\color{soft}#4\\if\\relax\\detokenize{#2}\\relax\\else{ | }#2\\fi\\par}}\n" + items("1.9em", "itemsep=0pt,topsep=3pt"))
 
 
@@ -278,7 +281,7 @@ TEMPLATES = {
     "austerecv": dict(
         options="letterpaper,10pt", page=SB2NOV, font="\\usepackage[default]{sourcesanspro}", macros=BAR + PLAIN
         + head("\\large\\bfseries", "{\\itshape\\contactall{ {\\upshape|} }\\par}", centre=False) + title("\\large\\scshape", "2pt", "2pt", indent="0.15in")
-        + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax\\textbf{#3}\\else\\textbf{#1} | \\textit{#3}\\fi\\hfill\\textit{#4}\\par"
+        + "\\newcommand{\\role}[4]{\\ifx\\relax#1\\relax\\ifx\\relax#1\\empty\\textit{#3}\\else\\textbf{#3}\\fi\\else\\textbf{#1} | \\textit{#3}\\fi\\hfill\\textit{#4}\\par"
         "\\if\\relax\\detokenize{#2}\\relax\\else{\\small #2}\\par\\fi}\n" + items("0.38in", "itemsep=0pt,topsep=0pt")),
     "coles-resume-template": dict(
         **NINE, page="a4paper,margin=0.75in", macros=PLAIN + head("\\Large\\bfseries", "\\vspace{3pt}\\contactall{\\hspace{0.5em}\\rule[0.5ex]{0.9em}{0.4pt}\\hspace{0.5em}}", text=UPPER)
@@ -309,7 +312,7 @@ TEMPLATES = {
     "maths-volunteers": dict(
         options="a4paper,11pt", page=ROVER, font=INTER, macros=BROWN
         + head("\\fontsize{28}{28}\\selectfont", "\\vspace{12pt}\\small\\ifaddress{{\\color{gray}\\faMapMarker*}\\ \\contactaddress\\quad}\\contactlist{\\quad}")
-        + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax\\textbf{#3}\\hfill #4\\par\\else\\textbf{#1}\\hfill #4\\par{\\color{gray}\\bfseries #3\\par}\\fi"
+        + "\\newcommand{\\role}[4]{\\ifx\\relax#1\\relax\\ifx\\relax#1\\empty{\\color{gray}\\bfseries #3}\\else\\textbf{#3}\\fi\\hfill #4\\par\\else\\textbf{#1}\\hfill #4\\par{\\color{gray}\\bfseries #3\\par}\\fi"
         "\\if\\relax\\detokenize{#2}\\relax\\else{\\color{gray}#2\\par}\\fi}\n" + items("2.2em")),
     "off-campus-template": dict(
         options="a4paper,11pt", page="a4paper,left=0.85cm,top=0.9cm,right=0.85cm,bottom=0.6cm", font=LM, macros=BAR + ICONS + item("\\mbox{\\iconof{#1}\\ #2}", "##1")
@@ -368,14 +371,14 @@ TEMPLATES = {
         options="letterpaper,10pt", page="letterpaper,margin=0.5in", font=HEROS, close="\\end{paracol}\n", macros=PLAIN + colors(ocean="0B5394", soft="595959")
         + columns("0.65", bare("\\large\\bfseries\\color{ocean}", "10pt", "4pt"), bare("\\large\\bfseries\\color{ocean}", "10pt", "4pt"), gap="0.5in")
         + beside("\\fontsize{34}{37}\\selectfont\\bfseries\\color{ocean}", "\\contactall{\\\\}", "0.68") + "\\opencolumns}\n"
-        "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax\\textbf{#3}\\else\\textbf{#1} -- \\textit{#3}\\fi\\if\\relax\\detokenize{#2}\\relax\\else, #2\\fi\\par{\\small\\color{soft}\\MakeUppercase{#4}\\par}}\n"
+        "\\newcommand{\\role}[4]{\\ifx\\relax#1\\relax\\ifx\\relax#1\\empty\\textit{#3}\\else\\textbf{#3}\\fi\\else\\textbf{#1} -- \\textit{#3}\\fi\\if\\relax\\detokenize{#2}\\relax\\else, #2\\fi\\par{\\small\\color{soft}\\MakeUppercase{#4}\\par}}\n"
         + items("1em", "before=\\small\\color{soft}")),
     "elegant-resume": dict(
         options="a4paper,10pt", page="a4paper,margin=1.2cm", font="\\usepackage[default]{lato}", macros=colors(sky="3F6FE0", ink="333333") + "\\AtBeginDocument{\\color{ink}}\n"
         + ICONS + item("\\mbox{{\\color{sky}\\iconof{#1}}\\ \\ #2}", "##1")
         + head("\\Large\\bfseries\\addfontfeatures{LetterSpace=8}", "\\vspace{6pt}{\\footnotesize\\bfseries\\ifaddress{{\\color{sky}\\faMapMarker*}\\ \\ \\contactaddress\\qquad}\\contactlist{\\qquad}\\par}", "2pt", text=UPPER)
         + title("\\small\\bfseries\\addfontfeatures{LetterSpace=8}\\color{sky}", "11pt", "6pt", "\\color{sky}", text=UPPER).replace("\\hrule", "\\hrule height 1.2pt")
-        + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax\\textbf{#3}\\else\\textbf{\\MakeUppercase{#1}}\\hfill\\textbf{#3}\\fi\\par"
+        + "\\newcommand{\\role}[4]{\\ifx\\relax#1\\relax\\textbf{#3}\\else\\textbf{\\MakeUppercase{#1}}\\hfill\\textbf{#3}\\fi\\par"
         "\\if\\relax\\detokenize{#2}\\relax\\else{\\color{sky}\\faMapMarker*}\\ \\ #2\\fi\\hfill{\\color{sky}\\faCalendar[regular]}\\ \\ #4\\par\\vspace{1pt}}\n"
         + items("1.3em", "", "{\\color{sky}\\textbullet}")),
     "elegant-resume-template": dict(
@@ -405,7 +408,7 @@ TEMPLATES = {
     "modern-simple-ats-friendly-latex-cv": dict(
         options="a4paper,11pt", page="a4paper,left=25pt,right=25pt,top=0.4in,bottom=0.4in", font=LMSANS, macros=ICONS + item("\\mbox{\\iconof{#1}\\ #2}", "{\\color{blue}##1}")
         + head("\\Huge\\bfseries", "\\vspace{2pt}\\ifaddress{\\textbf{\\contactaddress}\\par\\vspace{5pt}}\\contactlist{\\quad}", "2pt") + title("\\Large\\bfseries", "8pt", "4pt")
-        + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax\\textbf{#3}\\else\\textbf{#1},\\ {\\itshape\\color{blue}#3}\\fi\\hfill"
+        + "\\newcommand{\\role}[4]{\\ifx\\relax#1\\relax\\ifx\\relax#1\\empty{\\itshape\\color{blue}#3}\\else\\textbf{#3}\\fi\\else\\textbf{#1},\\ {\\itshape\\color{blue}#3}\\fi\\hfill"
         "\\if\\relax\\detokenize{#2}\\relax\\else\\textbf{#2}\\ \\ \\fi{\\itshape #4}\\par}\n"
         + items("1.5em", "before=\\small,itemsep=2pt")),
     "modified-deedy-resume": dict(
@@ -441,7 +444,7 @@ TEMPLATES = {
         + ICONS + item("\\mbox{\\iconof{#1}\\ \\ #2}", "##1")
         + columns("0.63", title("\\large\\bfseries\\color{blue}", "7pt", "4pt", "\\color{blue}", text=UPPER), title("\\large\\bfseries\\color{blue}", "7pt", "4pt", "\\color{blue}", text=UPPER), gap="0.22in")
         + head("\\Huge\\bfseries\\color{blue}", "\\ifaddress{{\\color{soft}\\contactaddress\\par}}\\vspace{7pt}\\contactlist{\\hspace{2.5em}}", "2pt").rstrip("}\n") + "}\\opencolumns}\n"
-        + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax{\\bfseries #3}\\hfill{\\itshape #4}\\par\\else{\\bfseries\\color{blue}#1}{\\color{blue}\\scriptsize\\dotfill}\\null\\par"
+        + "\\newcommand{\\role}[4]{\\ifx\\relax#1\\relax\\ifx\\relax#1\\empty{\\itshape #3}\\else{\\bfseries #3}\\fi\\hfill{\\itshape #4}\\par\\else{\\bfseries\\color{blue}#1}{\\color{blue}\\scriptsize\\dotfill}\\null\\par"
         "{\\itshape #3}\\hfill\\penalty50\\hskip1em\\null\\nobreak\\hfill{\\itshape\\mbox{#4}\\if\\relax\\detokenize{#2}\\relax\\else, #2\\fi}\\par\\fi}\n" + items("1.1em", "itemsep=0pt", DOT)),
 }
 

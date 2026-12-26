@@ -18,7 +18,7 @@ DATA = {
     "title": "Backend Developer", "organization": "Acme", "start": "2024-03", "end": None,
     "location": None, "bullets": ["Cut payments API latency by 50%"],
     "hard_skills": ["Python"], "soft_skills": [],
-    "section": None, "url": None,
+    "section": None, "url": None, "code": None,
 }
 
 
@@ -396,3 +396,29 @@ def test_reorder_rejects_anything_but_my_exact_set(client, db, alice, case):
     assert res.status_code == 400 and res.json() == {"detail": "invalid_order"}
     db.refresh(a)
     assert a.position == 0
+
+
+# --- a certification's exam code ---------------------------------------------------
+
+def test_a_certification_gets_its_exam_code_and_keeps_what_the_user_wrote(client, db, alice):
+    cert = {"title": "AWS Certified Cloud Practitioner", "organization": "AWS", "start": "2023-12"}
+    made = client.post(PATH, json={"type": "certification", "data": cert}, headers=auth(alice)).json()
+    assert made["data"]["code"] == "CLF-C02"
+
+    def patch(**data):
+        res = client.patch(f"{PATH}/{made['public_id']}", json={"data": cert | data}, headers=auth(alice))
+        assert res.status_code == 200, res.text
+        return res.json()["data"]["code"]
+
+    assert patch(code="CLF-C02", start="2022-05") == "CLF-C01"  # the form sends the old code with the new month
+    assert patch(code=None, start="2022-05") is None  # cleared by hand
+    assert patch(start="2022-05", organization="Amazon") is None  # and an app that doesn't know codes leaves it so
+    assert patch(code="ABC-123", start="2022-05") == "ABC-123"
+    assert patch(code="XYZ-9", start="2024-01") == "XYZ-9"
+    assert client.patch(f"{PATH}/{made['public_id']}", json={"data": cert | {"code": r"\input{x}"}}, headers=auth(alice)).status_code == 422
+
+
+def test_refine_never_takes_a_code_from_the_model(client, db, generate, alice):
+    generate.return_value.text = json.dumps(DATA | {"title": "Some Certificate", "code": "FAKE-1"})
+    res = client.post(PATH, json={"type": "certification", "raw_text": "Some Certificate, 2024"}, headers=auth(alice))
+    assert res.status_code == 201 and res.json()["data"]["code"] is None

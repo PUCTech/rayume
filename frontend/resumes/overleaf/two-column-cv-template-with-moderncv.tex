@@ -40,6 +40,9 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \definecolor{blue}{HTML}{3873B3}
 \definecolor{soft}{HTML}{5F5F5F}
 \usepackage{fontawesome5}
@@ -70,7 +73,7 @@
 \newcommand{\narrowsection}[1]{\par\leftskip=0pt\vspace{7pt}{\large\bfseries\color{blue} \MakeUppercase{#1}\par}\nobreak\vspace{2.5pt}{\color{blue}\hrule}\nobreak\vspace{4pt}\vspace{2.5pt}\leftskip=0pt}
 \newcommand{\ressection}[1]{\par\ifside{#1}{\switchcolumn[1]\raggedright\narrowsection{#1}}{\switchcolumn[0]\raggedright\widesection{#1}}}
 \newcommand{\resheader}[2]{\readcontact{#2}{\centering{\Huge\bfseries\color{blue} #1\par}\ifaddress{{\color{soft}\contactaddress\par}}\vspace{7pt}\contactlist{\hspace{2.5em}}\par}\vspace{2pt}\opencolumns}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax{\bfseries #3}\hfill{\itshape #4}\par\else{\bfseries\color{blue}#1}{\color{blue}\scriptsize\dotfill}\null\par{\itshape #3}\hfill\penalty50\hskip1em\null\nobreak\hfill{\itshape\mbox{#4}\if\relax\detokenize{#2}\relax\else, #2\fi}\par\fi}
+\newcommand{\role}[4]{\ifx\relax#1\relax\ifx\relax#1\empty{\itshape #3}\else{\bfseries #3}\fi\hfill{\itshape #4}\par\else{\bfseries\color{blue}#1}{\color{blue}\scriptsize\dotfill}\null\par{\itshape #3}\hfill\penalty50\hskip1em\null\nobreak\hfill{\itshape\mbox{#4}\if\relax\detokenize{#2}\relax\else, #2\fi}\par\fi}
 \setlist[itemize]{leftmargin=1.1em,label={\raisebox{0.15ex}{\scriptsize\textbullet}},itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,itemsep=0pt}
 
 \begin{document}

@@ -75,6 +75,8 @@ class ExperienceData(BaseModel):
                                  "Hackathons, Awards or Leadership; else null")
     url: Annotated[Annotated[str, Field(max_length=500, pattern=r"^https?://[^\s<>\"]+$")] | None, BeforeValidator(_web)] = Field(
         None, description="A certification's verification page (Credly, the issuer's), linked from its name. Only one the user gave")
+    code: str | None = Field(None, max_length=20, pattern=r"^[A-Za-z0-9][A-Za-z0-9 .+/-]*$", description="A certification's exam code, like CLF-C02, "
+                             "printed after its name. Leave it out: Rayume fills it for the exams it knows")
 
 
 Language = Literal["en", "pt-BR"]  # languages.LANGUAGES: the ones a resume can be translated into
