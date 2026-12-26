@@ -10,6 +10,7 @@ only: never resume content, LaTeX or the token.
 
 import logging
 import sys
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -19,7 +20,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, undefer
 
-from . import cleanup
+from . import cleanup, reminders
 from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
@@ -243,6 +244,8 @@ def main() -> None:
     if not settings.render_worker_url or len(settings.compile_token) < 32:
         sys.exit("RENDER_WORKER_URL and COMPILE_TOKEN (32+ characters) must be set")
     log.info("dispatcher started, worker %s", settings.render_worker_url)
+    # beside the loop, not in it: a slow email never holds up a render
+    threading.Thread(target=reminders.run_forever, daemon=True).start()
     run_forever()
 
 

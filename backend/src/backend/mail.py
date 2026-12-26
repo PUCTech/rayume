@@ -2,6 +2,7 @@ import logging
 import re
 from html import escape
 from pathlib import Path
+from typing import NamedTuple
 
 import httpx
 
@@ -94,16 +95,19 @@ def _links(text: str) -> str:
     return re.sub(r"https?://([^\s?#]+)\S*", r'<a href="\g<0>" style="color: #180bea; text-decoration: underline">\1</a>', escape(text))
 
 
+def _fill(lang: str, **slots: str) -> str:
+    """The layout with its slots, each already HTML."""
+    slots |= {"lang": lang, "query": "?lang=pt-br" if lang == "pt-BR" else "", **FOOT[lang]}
+    return re.sub(r"\{\{(\w+)\}\}", lambda slot: slots[slot[1]], LAYOUT)
+
+
 def draw(email: Email, lang: str, secret: str) -> tuple[str, str]:
     """An email as HTML and as plain text, from the same words."""
     _, title, lead, preview, button, notes, why = email
-    slots = {
-        "lang": lang, "query": "?lang=pt-br" if lang == "pt-BR" else "", **FOOT[lang],
-        "title": escape(title), "lead": escape(lead), "preview": escape(preview.format(secret=secret)), "why": escape(why),
-        "action": (BUTTON if button else CODE).format(secret=escape(secret), button=button),
-        "notes": "".join(NOTE.format(top=12 if n else 24, note=_links(note.format(secret=secret))) for n, note in enumerate(notes)),
-    }
-    html = re.sub(r"\{\{(\w+)\}\}", lambda slot: slots[slot[1]], LAYOUT)
+    html = _fill(
+        lang, title=escape(title), lead=escape(lead), preview=escape(preview.format(secret=secret)), why=escape(why),
+        action=(BUTTON if button else CODE).format(secret=escape(secret), button=button),
+        notes="".join(NOTE.format(top=12 if n else 24, note=_links(note.format(secret=secret))) for n, note in enumerate(notes)))
     return html, "\n\n".join((lead, f"{button}: {secret}" if button else secret, *(n for n in notes if "{secret}" not in n)))
 
 
@@ -118,23 +122,62 @@ def send(to: str, email: Email, lang: str, secret: str, idempotency_key: str) ->
             log.error("RESEND_API_KEY is unset: %r email not sent", subject)
         return
     html, text = draw(email, lang, secret)
+    # shortcut: no retry; the person can ask for another one. Add backoff on 429/5xx if this shows in logs.
+    _post(subject, idempotency_key, to=[to], subject=subject, html=html, text=text)
+
+
+def _post(name: str, idempotency_key: str, **message) -> bool:
+    """Whether Resend took it. `name` is what a failure is logged as: never a subject with someone's jobs in it."""
     try:
         res = httpx.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {settings.resend_api_key}", "Idempotency-Key": idempotency_key},
-            json={
-                "from": settings.email_from,
-                "to": [to],
-                "subject": subject,
-                "html": html,
-                "text": text,
-            },
+            json={"from": settings.email_from, **message},
             timeout=10,
         )
         res.raise_for_status()
     except httpx.HTTPError as exc:
-        # shortcut: no retry; the person can ask for another one. Add backoff on 429/5xx if this shows in logs.
-        log.error("%r email failed: %s", subject, exc)
+        log.error("%r email failed: %s", name, exc)
+        return False
+    return True
+
+
+class Reminder(NamedTuple):
+    title: str  # "Interview tomorrow: Nubank", also the subject when it comes first
+    detail: str
+    link: str
+
+
+REMINDER = {
+    "en": {"title": "Today in your job search", "button": "See your jobs", "more": " and {n} more",
+           "quiet": "No news in a week or more. One short, polite message is normal.", "dates": "This is on your calendar.",
+           "both": "What's on your calendar, and who hasn't answered.",
+           "why": "You're getting this because reminders come with your Rayume plan.", "stop": "Stop these emails"},
+    "pt-BR": {"title": "Hoje na sua busca", "button": "Ver suas vagas", "more": " e mais {n}",
+              "quiet": "Sem notícia há uma semana ou mais. Uma mensagem curta e educada é normal.", "dates": "Isto está no seu calendário.",
+              "both": "O que está no seu calendário, e quem ainda não respondeu.",
+              "why": "Você recebeu isto porque os lembretes fazem parte do seu plano do Rayume.", "stop": "Parar de receber"},
+}
+ROW = """<tr><td style="padding: 14px 0; border-top: 1px solid #e4e5ea"><a href="{link}" style="font-weight: 500; color: #0c0e14; text-decoration: none">{title}</a><br><span style="font-size: 14px; color: #55565b">{detail}</span></td></tr>"""
+
+
+def send_reminder(to: str, dates: list[Reminder], quiet: list[Reminder], unsubscribe_token: str, idempotency_key: str, language: str | None) -> bool:
+    """What's due today, for reminders.py. Whether it was sent."""
+    lang = _lang(language)
+    t, items = REMINDER[lang], [*dates, *quiet]
+    subject = items[0].title + (t["more"].format(n=len(items) - 1) if len(items) > 1 else "")
+    lead = t["both" if dates and quiet else "dates" if dates else "quiet"]
+    jobs, stop = frontend_page("/jobs", lang), frontend_page(f"/unsubscribe#token={unsubscribe_token}", lang)
+    rows = "".join(ROW.format(link=escape(i.link), title=escape(i.title), detail=escape(i.detail)) for i in items)
+    html = _fill(
+        lang, title=escape(t["title"]), lead=escape(lead), preview=escape(lead), notes="",
+        action=f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 24px">{rows}</table>'
+               + BUTTON.format(secret=escape(jobs), button=t["button"]),
+        why=f'{escape(t["why"])} <a href="{escape(stop)}" style="color: #55565b; text-decoration: underline">{t["stop"]}</a>')
+    text = "\n\n".join((lead, *(f"{i.title}\n{i.detail}\n{i.link}" for i in items), f'{t["why"]} {t["stop"]}: {stop}'))
+    return _post("reminder", idempotency_key, to=[to], subject=subject, html=html, text=text, headers={
+        "List-Unsubscribe": f"<{settings.api_public_url.rstrip('/')}/reminders/unsubscribe/{unsubscribe_token}>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"})
 
 
 def send_password_reset(to: str, code: str, idempotency_key: str, language: str | None = "en") -> None:

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button, ButtonLink, Container, Reveal, ease, pageTitle, useStill } from "@/components/site";
-import { Briefcase, ChartBar, Check, CheckCircle, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
+import { Bell, Briefcase, ChartBar, Check, CheckCircle, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
 import { api, say } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
 import { useLang } from "../lang";
@@ -100,7 +100,7 @@ function Prices({ t, months }: { t: T; months: number }) {
 // an icon for each line of a plan's list, in the order of the copy
 const looks = {
   free: [FileText, Briefcase, PencilSimple, Plugs],
-  plus: [Briefcase, ChartBar],
+  plus: [Bell, ChartBar],
   pro: [Stack, Microphone, EnvelopeSimple],
 } as const;
 
@@ -112,8 +112,19 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
   const free = plan === "free";
   const ours = plan === "plus";
   const off = saved(plan, months);
-  const icons = looks[plan];
-  const lines = free ? c.has : c.planned;
+  const list = (lines: string[], from: number, planned = false) => (
+    <ul className={`${free ? "mt-6" : "mt-3"} ${planned ? "text-ink/80" : ""} space-y-3 text-[15px] leading-snug`}>
+      {lines.map((line, i) => {
+        const Icon = looks[plan][from + i];
+        return (
+          <li key={line} className="flex gap-3">
+            <Icon aria-hidden className={`mt-px size-4.5 shrink-0 ${planned ? "text-ink/55" : "text-accent-text"}`} />
+            {line}
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col ${ours ? "bg-tint" : ""}`}>
       <div className="p-6 sm:p-8 sm:pb-7">
@@ -178,23 +189,16 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
             {c.base}
           </p>
         )}
-        {!free && (
-          <h3 className="mt-5 flex items-center gap-1.5 border-t border-ink/10 pt-5 text-[14px] text-ink/70">
-            <Sparkle aria-hidden className="size-3.5" />
-            {t.planned}
-          </h3>
+        {c.has.length > 0 && list(c.has, 0)}
+        {c.planned.length > 0 && (
+          <>
+            <h3 className="mt-5 flex items-center gap-1.5 border-t border-ink/10 pt-5 text-[14px] text-ink/70">
+              <Sparkle aria-hidden className="size-3.5" />
+              {t.planned}
+            </h3>
+            {list(c.planned, c.has.length, true)}
+          </>
         )}
-        <ul className={`${free ? "mt-6" : "mt-3 text-ink/80"} space-y-3 text-[15px] leading-snug`}>
-          {lines.map((line, i) => {
-            const Icon = icons[i];
-            return (
-              <li key={line} className="flex gap-3">
-                <Icon aria-hidden className={`mt-px size-4.5 shrink-0 ${free ? "text-accent-text" : "text-ink/55"}`} />
-                {line}
-              </li>
-            );
-          })}
-        </ul>
       </div>
     </section>
   );

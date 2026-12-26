@@ -158,6 +158,7 @@ export const sections: Section[] = [
               "Execução de contrato (art. 7º, V)",
             ],
             ["Manter seu calendário de entrevistas e datas, e enviá-lo ao app de calendário que você escolher", "Calendário, vagas", "Execução de contrato (art. 7º, V)"],
+            ["Lembrar você do que há para fazer: no site para todos, e por email em um plano pago, até você desligar os emails", "Calendário, vagas, seu email", "Execução de contrato (art. 7º, V)"],
             ["Fazer o que você pede por um app de IA que você conecta", "Perfil, conteúdo de carreira, vagas, calendário, notícias das suas candidaturas, apps conectados", "Execução de contrato (art. 7º, V)"],
             ["Receber o pagamento de um plano que você compra, liberar esse plano e devolver o dinheiro quando for o caso", "Pagamentos, seu email", "Execução de contrato (art. 7º, V)"],
             ["Guardar os registros de pagamento que a lei tributária exige", "Pagamentos", "Cumprimento de obrigação legal (art. 7º, II)"],
@@ -239,7 +240,7 @@ export const sections: Section[] = [
         <ul>
           <li>
             <strong>Com operadores</strong> que executam partes do Serviço por nós e só podem usar seus dados para isso: Vercel e Render (hospedagem), Microsoft Azure (o servidor que transforma seu currículo em PDF), Supabase (banco de
-            dados), Cloudflare (armazenamento dos seus PDFs e fotos, e o nosso domínio), Resend (emails de login), Google (a caixa de entrada que recebe o que você nos escreve) e o OpenRouter com os provedores de modelos para onde ele
+            dados), Cloudflare (armazenamento dos seus PDFs e fotos, e o nosso domínio), Resend (emails de login e de lembrete, que citam a empresa, a vaga e a data), Google (a caixa de entrada que recebe o que você nos escreve) e o OpenRouter com os provedores de modelos para onde ele
             encaminha os pedidos (IA) e a Exa (buscas na web no chat). Eles são obrigados por contrato a proteger os dados.
           </li>
           <li>
@@ -301,7 +302,7 @@ export const sections: Section[] = [
             ["Vercel", "Entrega o site e conta as visitas", "Estados Unidos e a rede global dela"],
             ["OpenRouter e os provedores de modelos que ele usa", "Processam o texto de cada pedido à IA", "Estados Unidos e outros países onde esses provedores operam"],
             ["Exa", "Faz as buscas na web do chat", "Estados Unidos"],
-            ["Resend", "Envia os emails de login", "Brasil (São Paulo) e Estados Unidos"],
+            ["Resend", "Envia os emails de login e de lembrete", "Brasil (São Paulo) e Estados Unidos"],
             ["Google", "Guarda a caixa de entrada que recebe o que você nos escreve", "Estados Unidos e outros países onde o Google opera"],
             ["Stripe", "Recebe o pagamento, se você comprar um plano", "Estados Unidos e outros países onde a Stripe opera"],
           ]}

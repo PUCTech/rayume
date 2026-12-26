@@ -146,6 +146,8 @@ What the compose file guarantees: an init as PID 1 (`init: true`), which reaps t
 
 **Cleanup:** once a day, and each time it starts, the dispatcher deletes old rows ([what and when](../database/README.md#cleanup)); its log says how many. By hand: `python -m backend.cleanup`.
 
+**Reminder emails** ([rules](api.md#reminders)) go out from here too, once `dispatcher.env` has `RESEND_API_KEY`. Without it none is sent, and nothing is marked as sent.
+
 **Updating:** nothing to do: `update.sh` pulls and restarts the dispatcher too (**Update** above).
 
 ### Dev stack
