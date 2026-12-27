@@ -44,7 +44,7 @@ export async function logIn(page: Page, user: { email: string; password: string 
 // the links step, right after a CV (or no CV) is handed over: nothing is read before it
 export async function noLinks(page: Page) {
   await expect(page.getByRole("heading", { name: "Where can people find you?" })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /^(Continue|Read my CV)$/ }).click();
 }
 
 // onboarding's first card: a CV pasted instead of dropped, and no links to add

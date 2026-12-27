@@ -566,8 +566,10 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     </button>
   );
 
+  // a CV that came in shows on the page while it waits, so nobody wonders whether it did
+  const waiting = !!held && !began && flow.view === "ask";
   let card: ReactNode;
-  if (q) card = <Question q={q} saved={answers[keyOf(q)] ?? noAnswer} stage={stages(lang).find(([, name]) => name === answers.stage?.picks[0])?.[0] ?? loadedMe()?.career_stage ?? undefined} onAnswer={onAnswer} onBack={back} aside={mini} />;
+  if (q) card = <Question q={q} saved={answers[keyOf(q)] ?? noAnswer} held={waiting} stage={stages(lang).find(([, name]) => name === answers.stage?.picks[0])?.[0] ?? loadedMe()?.career_stage ?? undefined} onAnswer={onAnswer} onBack={back} aside={mini} />;
   else if (flow.view === "start") card = <Start over={over} kept={unread} onText={(words) => askLinks(words.slice(0, MAX_CHARS), linksIn(words))} onGitHub={() => setGithub(true)} onNothing={nothing} problem={problem} />;
   else if (flow.view === "reading")
     card = (
@@ -708,7 +710,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
             empty={!entries}
             broke={broke}
             over={over}
-            reading={reading}
+            reading={reading || (waiting ? held : "")}
             working={stale || !!reading || pending > 0 || saving === "writing"}
             note={note}
             done={saving === "done" ? master.id : ""}

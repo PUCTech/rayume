@@ -40,6 +40,8 @@ const text = copy({
     nothing: "I don't have a CV yet",
     links: "Where can people find you?",
     linksHint: "These go at the top of your resume. Leave empty any you don't have.",
+    linksCv: "Your CV is in. Check your links, or add one it doesn't have. Then Rayume reads the rest.",
+    readCv: "Read my CV",
     portfolio: "Portfolio",
     linkExample: { LinkedIn: "linkedin.com/in/you", GitHub: "github.com/you", other: "yoursite.com" },
     badLink: "That isn't a web address. Check it, or leave it empty.",
@@ -102,6 +104,8 @@ const text = copy({
     nothing: "Ainda não tenho CV",
     links: "Onde as pessoas encontram você?",
     linksHint: "Vão no topo do seu currículo. Deixe vazio o que você não tiver.",
+    linksCv: "Seu CV chegou. Confira seus links, ou coloque um que falta. Depois o Rayume lê o resto.",
+    readCv: "Ler meu CV",
     portfolio: "Portfólio",
     linkExample: { LinkedIn: "linkedin.com/in/voce", GitHub: "github.com/voce", other: "seusite.com" },
     badLink: "Isso não é um endereço da web. Confira, ou deixe vazio.",
@@ -449,7 +453,7 @@ const linkOf = (label: string, typed: string): Link => {
   return { label: siteOf(url) ?? label, url };
 };
 
-function Links({ links, onDone, onBack, aside }: { links: Link[]; onDone: (links: Link[]) => void; onBack?: () => void; aside?: ReactNode }) {
+function Links({ links, held, onDone, onBack, aside }: { links: Link[]; held: boolean; onDone: (links: Link[]) => void; onBack?: () => void; aside?: ReactNode }) {
   const t = text[useLang()];
   const id = useId();
   const [rows, setRows] = useState(() => {
@@ -475,12 +479,12 @@ function Links({ links, onDone, onBack, aside }: { links: Link[]; onDone: (links
   return (
     <Frame
       title={t.links}
-      hint={t.linksHint}
+      hint={held ? t.linksCv : t.linksHint}
       onBack={onBack}
       aside={aside}
       foot={
         <button type="submit" form={id} className={buttonClass({ size: "lg" })}>
-          {t.next}
+          {held ? t.readCv : t.next}
         </button>
       }
     >
@@ -522,7 +526,7 @@ function Links({ links, onDone, onBack, aside }: { links: Link[]; onDone: (links
 
 const inLang = (tag: string, lang: Lang) => new Intl.DisplayNames([lang], { type: "language" }).of(tag.split("-")[0].toLowerCase()) ?? tag;
 
-export function Question({ q, saved, stage, onAnswer, onBack, aside }: { q: Q; saved: Answer; stage?: CareerStage; onAnswer: (a: Answer) => void; onBack?: () => void; aside?: ReactNode }) {
+export function Question({ q, saved, held, stage, onAnswer, onBack, aside }: { q: Q; saved: Answer; held: boolean; stage?: CareerStage; onAnswer: (a: Answer) => void; onBack?: () => void; aside?: ReactNode }) {
   const lang = useLang();
   const t = text[lang];
   const c = choices[lang];
@@ -553,7 +557,7 @@ export function Question({ q, saved, stage, onAnswer, onBack, aside }: { q: Q; s
   );
   const frame = { onBack, foot, aside };
 
-  if (q.kind === "links") return <Links links={saved.links ?? []} onDone={(links) => send({ ...a, links })} onBack={onBack} aside={aside} />;
+  if (q.kind === "links") return <Links links={saved.links ?? []} held={held} onDone={(links) => send({ ...a, links })} onBack={onBack} aside={aside} />;
   if (q.kind === "stage") {
     const all = stages(lang);
     return (

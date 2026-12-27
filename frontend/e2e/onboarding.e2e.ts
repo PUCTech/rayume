@@ -28,6 +28,9 @@ test("the links come before the CV is read, filled in from it, and go on the res
   await page.getByRole("button", { name: "Read it" }).click();
   await h(page, "Where can people find you?");
   await expect(page.getByRole("textbox", { name: "LinkedIn" })).toHaveValue("linkedin.com/in/test-user");
+  // it says the CV is in, and shows it
+  await expect(page.getByText(/^Your CV is in\./)).toBeVisible();
+  await expect(page.getByText("me@example.com | linkedin.com/in/test-user")).toBeVisible();
   // back keeps the CV
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("textbox", { name: "Paste it or say it" })).toHaveValue(/linkedin\.com/);
@@ -35,11 +38,11 @@ test("the links come before the CV is read, filled in from it, and go on the res
   // a handle is enough; what isn't an address says so
   await page.getByRole("textbox", { name: "GitHub" }).fill("test-user");
   await page.getByRole("textbox", { name: "Portfolio" }).fill("not a site");
-  await next(page);
+  await page.getByRole("button", { name: "Read my CV" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "isn't a web address" })).toBeVisible();
   await page.getByRole("textbox", { name: "Portfolio" }).fill("test-user.dev");
   expect(read).toBe(false);
-  await next(page);
+  await page.getByRole("button", { name: "Read my CV" }).click();
   await aboutYou(page);
   await h(page, /already a resume/);
   await page.getByRole("button", { name: "Add my GitHub projects" }).click();
@@ -55,6 +58,13 @@ test("the links come before the CV is read, filled in from it, and go on the res
     { label: "GitHub", url: "https://github.com/test-user" },
     { label: "Portfolio", url: "https://test-user.dev/" },
   ]);
+});
+
+test("a deleted account that comes back says so in onboarding", async ({ page }) => {
+  await signUp(page);
+  await open(page, "/onboarding?restored=1");
+  await expect(page.getByText("Your account is back. It won't be erased.")).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding$/);
 });
 
 test("a CV pasted before the page finished loading still gets asked about", async ({ page }) => {
@@ -251,7 +261,7 @@ test("a line can be said out loud, in Portuguese too", async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { heardIn: string }).heardIn)).toBe("pt-BR");
   await page.getByRole("button", { name: "Ler", exact: true }).click();
   await h(page, "Onde as pessoas encontram você?");
-  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Ler meu CV" }).click();
   await h(page, "Qual é o seu momento?");
 });
 
