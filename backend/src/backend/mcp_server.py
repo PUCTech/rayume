@@ -270,7 +270,7 @@ class Profile(BaseModel):
     career_stage: str | None
     target_role: str | None
     language: str = Field(description="The one Rayume speaks to them in")
-    resume_language: str | None = Field(description="The one their Master Resume is written in; null when it's the same")
+    resume_language: str | None = Field(description="The one their Master Resume is written in; null when nobody said")
     template: str = Field(description="What new resumes are set in, when none is asked for")
 
 

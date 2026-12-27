@@ -13,8 +13,9 @@ export type User = {
   username: string;
   email: string;
   language: "en" | "pt-BR";
-  // the Master Resume's language (BCP 47), set by the first CV import; null means the app's
+  // the Master Resume's language (BCP 47) as an import or the user said; null: neither has. To know it, read written_in
   resume_language: string | null;
+  written_in: string;
   profession: string | null;
   summary: string | null;
   phone: string | null;
