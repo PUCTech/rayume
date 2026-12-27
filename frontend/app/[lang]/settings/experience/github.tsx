@@ -5,12 +5,13 @@ import { Dialog } from "@base-ui/react/dialog";
 import { CircleNotch, X } from "@/components/icons";
 import { say } from "@/lib/api";
 import { ApiError } from "@/lib/auth";
-import { createExperience, readGitHub, type GitHubRead } from "@/lib/experiences";
+import { createExperience, readGitHub, type Experience, type GitHubRead } from "@/lib/experiences";
 import { copy } from "@/lib/i18n";
 import { Notice, input } from "../../(auth)/form";
 import { useLang } from "../../lang";
 import { primary, secondary } from "../../resumes/shared";
 import { Projects } from "./projects";
+import { sameProject } from "./same";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "../../toast";
 
@@ -20,7 +21,7 @@ const text = copy({
     lead: "Rayume reads the code and commits in your public repositories, and your part of group projects, and writes what you built. You see each line before anything is saved.",
     username: "GitHub username or profile link",
     read: "Read my repositories",
-    reading: "Reading your repositories. This takes up to a minute.",
+    reading: "Reading your repositories. This takes up to a minute, and goes on if you close this.",
     pick: "Uncheck what you don't want. You can edit each one after adding it.",
     add: (n: number) => (n === 1 ? "Add 1 project" : `Add ${n} projects`),
     adding: "Adding",
@@ -40,7 +41,7 @@ const text = copy({
     lead: "O Rayume lê o código e os commits dos seus repositórios públicos, e a sua parte nos projetos em grupo, e escreve o que você fez. Você vê cada linha antes de salvar qualquer coisa.",
     username: "Usuário do GitHub ou link do perfil",
     read: "Ler meus repositórios",
-    reading: "Lendo seus repositórios. Isso leva até um minuto.",
+    reading: "Lendo seus repositórios. Isso leva até um minuto, e continua se você fechar.",
     pick: "Desmarque o que você não quer. Dá para editar cada um depois de adicionar.",
     add: (n: number) => (n === 1 ? "Adicionar 1 projeto" : `Adicionar ${n} projetos`),
     adding: "Adicionando",
@@ -58,8 +59,9 @@ const text = copy({
 });
 
 // The projects on someone's GitHub, written as entries and shown as additions, like a tailoring's changes. Nothing is
-// saved until "Add", which sends the checked ones as they are.
-export function GitHubImport({ open, username, onClose, onAdded }: { open: boolean; username: string; onClose: () => void; onAdded: (username: string) => void }) {
+// saved until "Add", which sends the checked ones as they are. Closing it halfway loses nothing: the read costs up to a
+// minute, and a second one is refused while the first runs. have: entries saved since it began, not to propose again.
+export function GitHubImport({ open, username, have = [], onClose, onRead, onAdded }: { open: boolean; username: string; have?: Experience[]; onClose: () => void; onRead?: (read: Promise<GitHubRead>) => void; onAdded: (username: string) => void }) {
   const t = text[useLang()];
   const id = useId();
   const [stage, setStage] = useState<"ask" | "reading" | "pick" | "adding">("ask");
@@ -67,9 +69,7 @@ export function GitHubImport({ open, username, onClose, onAdded }: { open: boole
   const [off, setOff] = useState<string[]>([]);
   const [error, setError] = useState("");
   const saved = useRef(0);
-  const run = useRef(0);
   const reset = () => {
-    run.current++; // an answer still on its way is for nobody
     if (saved.current) onAdded(found?.username ?? username);
     saved.current = 0;
     setStage("ask");
@@ -81,22 +81,23 @@ export function GitHubImport({ open, username, onClose, onAdded }: { open: boole
     e.preventDefault();
     const name = String(new FormData(e.currentTarget).get("username")).trim();
     if (!name) return;
-    const mine = ++run.current;
     setError("");
+    setOff([]);
     setStage("reading");
     try {
-      const got = await readGitHub(name);
-      if (mine !== run.current) return;
-      setFound(got);
+      const reading = readGitHub(name);
+      onRead?.(reading);
+      setFound(await reading);
       setStage("pick");
     } catch (err) {
-      if (mine !== run.current) return;
       const why = err instanceof ApiError ? err.detail : "";
       setError(why === "github_user_not_found" || (err instanceof ApiError && err.status === 422) ? t.noUser : why === "github_failed" ? t.noAnswer : say(err));
       setStage("ask");
     }
   };
-  const chosen = found?.proposals.filter((p) => !off.includes(p.url)) ?? [];
+  const fresh = found?.proposals.filter((p) => !have.some((e) => sameProject(e, p))) ?? [];
+  const known = found?.proposals.filter((p) => !fresh.includes(p)).map((p) => p.repository) ?? [];
+  const chosen = fresh.filter((p) => !off.includes(p.url));
   const add = async () => {
     setError("");
     setStage("adding");
@@ -114,9 +115,9 @@ export function GitHubImport({ open, username, onClose, onAdded }: { open: boole
       setStage("pick");
     }
   };
-  const rest = found ? ([["known", t.known], ["bare", t.bare], ["skipped", t.skipped], ["unread", t.unread]] as const).filter(([key]) => found[key].length) : [];
+  const rest = found ? ([[[...found.known, ...known], t.known], [found.bare, t.bare], [found.skipped, t.skipped], [found.unread, t.unread]] as const).filter(([names]) => names.length) : [];
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !o && stage !== "adding" && onClose()} onOpenChangeComplete={(o) => !o && reset()}>
+    <Dialog.Root open={open} onOpenChange={(o) => !o && stage !== "adding" && onClose()} onOpenChangeComplete={(o) => !o && (saved.current || stage === "ask" || (stage === "pick" && !fresh.length)) && reset()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl bg-surface text-ink shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
@@ -159,16 +160,16 @@ export function GitHubImport({ open, username, onClose, onAdded }: { open: boole
             )}
             {found && (stage === "pick" || stage === "adding") && (
               <div className="animate-in fade-in duration-300 motion-reduce:animate-none">
-                <p className="mt-2 text-[15px] leading-relaxed text-ink/75">{found.proposals.length ? t.pick : t.none}</p>
-                {found.proposals.length > 0 && (
-                  <Projects className="mt-4" proposals={found.proposals} off={off} disabled={stage === "adding"} onOff={setOff} />
+                <p className="mt-2 text-[15px] leading-relaxed text-ink/75">{fresh.length ? t.pick : t.none}</p>
+                {fresh.length > 0 && (
+                  <Projects className="mt-4" proposals={fresh} off={off} disabled={stage === "adding"} onOff={setOff} />
                 )}
                 {rest.length > 0 && (
                   <dl className="mt-5 space-y-3 text-[13px] leading-5">
-                    {rest.map(([key, label]) => (
-                      <div key={key}>
+                    {rest.map(([names, label]) => (
+                      <div key={label}>
                         <dt className="font-medium">{label}</dt>
-                        <dd className="text-ink/70 [overflow-wrap:anywhere]">{found[key].join(", ")}</dd>
+                        <dd className="text-ink/70 [overflow-wrap:anywhere]">{names.join(", ")}</dd>
                       </div>
                     ))}
                   </dl>
@@ -183,7 +184,7 @@ export function GitHubImport({ open, username, onClose, onAdded }: { open: boole
                 <button type="button" disabled={stage === "adding"} onClick={() => (setError(""), setStage("ask"))} className={secondary}>
                   {t.another}
                 </button>
-                {found.proposals.length > 0 && (
+                {fresh.length > 0 && (
                   <button type="button" disabled={!chosen.length || stage === "adding"} onClick={add} className={primary}>
                     {stage === "adding" && <CircleNotch aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
                     {stage === "adding" ? t.adding : t.add(chosen.length)}
