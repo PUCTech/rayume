@@ -71,6 +71,11 @@ def test_a_200_without_a_message_is_a_value_error(upstream):
         call()
 
 
+def test_what_the_prompt_escaped_comes_back_plain(upstream):
+    upstream[0].append(ok('{"a": "R&amp;D &lt;b&gt;&quot;it&#x27;s&quot;&lt;/b&gt; ?x=1&copy=2 &amp;lt;"}'))
+    assert json.loads(call()[0]) == {"a": """R&D <b>"it's"</b> ?x=1&copy=2 &lt;"""}
+
+
 @pytest.mark.parametrize(("written", "kept"), [
     ("2026-09", "2026-09"), ("2026", "2026"), ("2026-09-01", "2026-09"), ("9/2026", "2026-09"), ("2026/9", "2026-09"),
     ("September 2026", "2026-09"), ("Sept. 2026", "2026-09"), ("set. 2026", "2026-09"), ("setembro de 2026", "2026-09"),
