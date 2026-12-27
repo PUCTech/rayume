@@ -451,11 +451,12 @@ export function Resumes() {
               {top && (
                 <motion.div
                   {...motionItem(0)}
-                  className="group relative mt-3 flex items-center gap-4 rounded-2xl bg-surface p-3 pr-4 shadow-card transition-shadow duration-300 hover:shadow-float"
+                  className={`group relative mt-3 flex items-center gap-4 rounded-2xl bg-surface p-3 pr-4 transition-shadow duration-300 hover:shadow-float ${fresh === top.id ? "ring-2 ring-accent" : "shadow-card"}`}
                 >
                   <div
                     aria-hidden
                     data-resume-card={top.id}
+                    style={{ viewTransitionName: `resume-${top.id}`, viewTransitionClass: "resume" } as CSSProperties}
                     className="relative aspect-[8.5/11] w-12 shrink-0 overflow-hidden rounded-md shadow-card"
                   >
                     <ResumeSheet r={top} />

@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Check, CircleNotch } from "@/components/icons";
 import { buttonClass } from "@/components/site";
-import { ApiError, type ResumeContent } from "@/lib/api";
+import type { ResumeContent } from "@/lib/api";
+import type { Link as Address } from "@/lib/auth";
 import { caps, deleteExperience, importCv, listExperiences, refineExperience, updateExperience, type Experience } from "@/lib/experiences";
 import { copy, type Lang } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
@@ -14,19 +15,21 @@ import { stages } from "../career";
 import { useLang } from "../lang";
 import { LangSwitch } from "../lang-switch";
 import { Mark } from "../logo";
-import { createResume, loadedMe, loadMaster, updateMe } from "../resumes/store";
-import { typeset } from "../resumes/typeset";
+import { master } from "../resumes/data";
+import { loadedMe, loadMaster, updateMe } from "../resumes/store";
+import { GitHub } from "../(auth)/form";
 import { GitHubImport } from "../settings/experience/github";
 import { templateOf, templates } from "../templates/data";
 import { source } from "../templates/mine";
 import { asks, split, withAnswers } from "./ask";
+import { linksIn, sameLink, shown as address, siteOf } from "../settings/profile/links";
 import { MAX_CHARS } from "./cv";
+import { fitted } from "./fit";
 import { Fan, FullSize, Mini, Paper, tplName, type Made } from "./paper";
 import { choices, keyOf, nameOf, pastName, starts, type Past, type Q } from "./questions";
-import { explain, useSlow } from "./shell";
+import { explain } from "./shell";
 import { Frame, noAnswer, Question, Start, type Answer, type Dates } from "./steps";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "./store";
-import { firstPage } from "./thumb";
 
 const text = copy({
   en: {
@@ -48,9 +51,8 @@ const text = copy({
     finishHint: (name: string) => `It's in ${name} now. You can change it any time.`,
     updating: "Adding your last answers",
     extra: (n: number) => (n === 1 ? "Answer 1 more" : `Answer ${n} more`),
-    writing: "Polishing the wording",
-    writingHint: "About ten seconds.",
-    slow: "The AI is busy right now. I keep trying.",
+    writing: "Saving your resume",
+    projects: "Add my GitHub projects",
     ready: "Saved. Opening your resumes.",
     stillEmpty: "I couldn't find any jobs, projects or schools in that. Tell me about one in a few lines: where, what you did, and when.",
     onPage: (n: string) => `${n} is on the page.`,
@@ -60,7 +62,6 @@ const text = copy({
     drop: "Leave it out",
     said: { when: "When", what: "What I did", number: "Who used it" },
     present: "now",
-    myResume: "My resume",
   },
   "pt-BR": {
     later: "Terminar depois",
@@ -81,9 +82,8 @@ const text = copy({
     finishHint: (name: string) => `Agora está no ${name}. Dá para mudar quando quiser.`,
     updating: "Colocando suas últimas respostas",
     extra: (n: number) => (n === 1 ? "Responder mais 1" : `Responder mais ${n}`),
-    writing: "Polindo o texto",
-    writingHint: "Uns dez segundos.",
-    slow: "A IA está ocupada agora. Continuo tentando.",
+    writing: "Salvando seu currículo",
+    projects: "Adicionar meus projetos do GitHub",
     ready: "Salvo. Abrindo seus currículos.",
     stillEmpty: "Não encontrei empregos, projetos nem estudos nisso. Me conte sobre um em poucas linhas: onde, o que você fez, e quando.",
     onPage: (n: string) => `${n} já está na página.`,
@@ -93,7 +93,6 @@ const text = copy({
     drop: "Deixar de fora",
     said: { when: "Quando", what: "O que fiz", number: "Quem usou" },
     present: "hoje",
-    myResume: "Meu currículo",
   },
 });
 
@@ -103,7 +102,8 @@ type Flow = { view: View; part: Part; queue: Q[]; at: number; way: 1 | -1 };
 
 const six = templates.slice(0, 6);
 const handOf = (file: string) => (six.some((x) => x.file === file) || !templateOf(file) ? six : [templateOf(file)!, ...six]);
-const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+// one page for anyone who isn't experienced, as the API has it (one_page.py)
+const onePage = () => loadedMe()?.career_stage !== "experienced";
 const base = (tag: string) => tag.split("-")[0].toLowerCase();
 const nameIn = (tag: string, lang: Lang) => new Intl.DisplayNames([lang], { type: "language" }).of(base(tag)) ?? tag;
 const entryQ = (ask: ReturnType<typeof asks>[number]): Q => ({ kind: "entry", ask });
@@ -133,16 +133,17 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   const [over, setOver] = useState(false);
   const [note, setNote] = useState<{ text: string; n: number } | null>(null);
   const [saving, setSaving] = useState<"" | "writing" | "done">("");
-  const [id, setId] = useState("");
   const [full, setFull] = useState(false);
   const [github, setGithub] = useState(false);
+  // a CV handed over waits for their links: nothing is read until they continue
+  const [held, setHeld] = useState("");
+  const [began, setBegan] = useState(false);
   const now = useRef(flow);
   const jobs = useRef(Promise.resolve());
   // what each entry was before any answer, and what's been said about it: a changed answer replaces, never piles up
   const about = useRef(new Map<string, { was: Experience; cur: Experience; said: Partial<Record<"when" | "what" | "number", string>>; dates?: Dates }>());
   const told = useRef(new Map<Past, string[]>());
   const first = useRef<{ cv: string; made: string[]; filled: string[]; from: string | null }>({ cv: "", made: [], filled: [], from: null });
-  const slow = useSlow(saving === "writing");
   const entries = list?.length ?? 0;
 
   const go = useCallback((to: Partial<Flow>) => {
@@ -201,9 +202,15 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     const me = loadedMe();
     return [...(me?.career_stage ? [] : [{ kind: "stage" } as Q]), ...(me?.target_role ? [] : [{ kind: "role" } as Q])];
   };
-  const warm = () => {
-    const queue = aboutYou();
-    go(queue.length ? { view: "ask", part: "before", queue, at: 0 } : { view: "reading", part: "before", queue, at: 0 });
+  // the links first, with the ones their CV or GitHub already gave
+  const askLinks = (cv: string, given: Address[]) => {
+    const mine = loadedMe()?.links ?? [];
+    const links = [...mine, ...given.filter((l) => !mine.some((m) => sameLink(m.url, l.url)))].slice(0, 10);
+    setAnswers((all) => ({ ...all, links: { ...noAnswer, links } }));
+    setHeld(cv);
+    setBegan(false);
+    setProblem("");
+    go({ view: "ask", part: "before", queue: [{ kind: "links" }, ...aboutYou()], at: 0 });
   };
 
   const readCv = async (words: string, into?: Lang) => {
@@ -212,10 +219,11 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     setProblem("");
     setReading(cv);
     setPhase(0);
+    setBegan(true);
     if (into) go({ view: "reading", part: "before", queue: [], at: 0 });
-    else warm();
     const ticking = setInterval(() => setPhase((p) => Math.min(p + 1, t.phases.length - 1)), 2600);
     try {
+      await jobs.current; // their links are in first: the CV's fill only an empty list
       const out = await importCv(cv, into);
       if (into && out.experiences.length) await Promise.all(first.current.made.map(deleteExperience));
       const { content: c, all } = await reload();
@@ -243,14 +251,15 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
 
   const translate = async (from: string) => {
     const { profile } = (await loadMaster()).content;
+    const lines = loadedMe()?.preferences.skill_groups ?? [];
     const { filled, cv } = first.current;
     setRewriting(true);
     try {
-      await updateMe({ ...(filled.includes("profession") ? { profession: null } : {}), ...(filled.includes("summary") ? { summary: null } : {}), resume_language: lang });
+      await updateMe({ ...(filled.includes("profession") ? { profession: null } : {}), ...(filled.includes("summary") ? { summary: null } : {}), resume_language: lang, preferences: { skill_groups: [] } });
       await readCv(cv, lang);
     } catch (e) {
       const why = explain(e);
-      await updateMe({ profession: profile.profession ?? null, summary: profile.summary ?? null, resume_language: from }).catch(() => {});
+      await updateMe({ profession: profile.profession ?? null, summary: profile.summary ?? null, resume_language: from, preferences: { skill_groups: lines } }).catch(() => {});
       setTrouble({ why, again: () => (setTrouble(null), void translate(from)) });
       await afterReading().catch(() => {});
     } finally {
@@ -336,7 +345,15 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       if (content && list) showFound(content, list);
       return;
     }
-    if (JSON.stringify(was ?? noAnswer) !== JSON.stringify(a)) apply(q, a);
+    if (q.kind === "links") {
+      const links = a.links ?? [];
+      if (JSON.stringify(links) !== JSON.stringify(loadedMe()?.links ?? []))
+        work(async () => {
+          await updateMe({ links });
+          await reload();
+        });
+      if (held && !began) void readCv(held);
+    } else if (JSON.stringify(was ?? noAnswer) !== JSON.stringify(a)) apply(q, a);
     let next = queue;
     if (q.kind === "missing") {
       const tells = starts.filter((p) => a.picks.includes(pastName(lang, p))).map((past): Q => ({ kind: "tell", past }));
@@ -346,11 +363,17 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     if (part === "before") return importing.current ? go({ view: "reading" }) : void afterReading().catch((e) => (setProblem(explain(e)), go({ view: "start" })));
     go({ view: "finish", queue: next });
   };
-  const back = flow.at > 0 ? () => go({ at: flow.at - 1, way: -1 }) : flow.part === "questions" && entries > 0 ? () => go({ view: "found", way: -1 }) : undefined;
+  const toStart = () => {
+    setUnread(held);
+    go({ view: "start", queue: [], at: 0, way: -1 });
+  };
+  const back = flow.at > 0 ? () => go({ at: flow.at - 1, way: -1 }) : flow.part === "before" ? (began || entries ? undefined : toStart) : flow.part === "questions" && entries > 0 ? () => go({ view: "found", way: -1 }) : undefined;
 
   const nothing = () => {
     setProblem("");
-    go({ view: "ask", part: "questions", queue: [...aboutYou(), { kind: "missing", from: "nothing" }, { kind: "city" }], at: 0 });
+    setHeld("");
+    setAnswers((all) => ({ ...all, links: { ...noAnswer, links: loadedMe()?.links ?? [] } }));
+    go({ view: "ask", part: "questions", queue: [{ kind: "links" }, ...aboutYou(), { kind: "missing", from: "nothing" }, { kind: "city" }], at: 0 });
   };
   // someone who started from nothing and told nothing: there's no resume to look at yet
   const bare = flow.view === "finish" && !pending && list !== null && !entries;
@@ -440,19 +463,11 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       for (const file of order) {
         if (gone) return;
         if ((kept.current[file]?.rev ?? 0) >= rev) continue;
-        for (let tries = 0; tries < 3 && !gone; tries++) {
-          try {
-            const pdf = await typeset(content, file, tex[file] ?? (await source(file)));
-            const pic = await firstPage(pdf, 720);
-            setMade((was) => ((was[file]?.rev ?? 0) > rev ? was : { ...was, [file]: { pdf, pic, rev } }));
-            break;
-          } catch (e) {
-            if (!(e instanceof ApiError && e.status === 429)) {
-              setFailed((was) => ({ ...was, [file]: rev }));
-              break;
-            }
-            await sleep(1000);
-          }
+        try {
+          const page = await fitted(content, file, tex[file] ?? (await source(file)), onePage(), () => gone);
+          setMade((was) => ((was[file]?.rev ?? 0) > rev ? was : { ...was, [file]: { ...page, rev } }));
+        } catch {
+          setFailed((was) => ({ ...was, [file]: rev }));
         }
       }
     })();
@@ -473,10 +488,15 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     saveOnboarding({ template });
     try {
       await jobs.current;
-      const r = await createResume({ title: t.myResume, template });
-      saveOnboarding({ resume: r.public_id });
+      // what's saved is how the page in front of them is set; an answer that came in since is fitted again
+      const m = await loadMaster();
+      const page = made[template];
+      const setup =
+        page && JSON.stringify(m.content) === JSON.stringify(content)
+          ? page.setup
+          : await fitted(m.content, template, tex[template] ?? (await source(template)), onePage()).then((p) => p.setup, () => null);
+      await updateMe({ preferences: { template, master_setup: setup } });
       await markOnboarded();
-      setId(r.public_id);
       setSaving("done");
     } catch (e) {
       setSaving("");
@@ -491,12 +511,12 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   // never come, and the browser gives up after 4 s with the page frozen.
   useEffect(() => {
     if (saving !== "done") return;
-    const url = `/resumes?${new URLSearchParams({ new: id })}`;
+    const url = `/resumes?${new URLSearchParams({ new: master.id })}`;
     const morph = !reducedMotion() && !!document.startViewTransition;
     const timer = setTimeout(() => {
       clearOnboarding();
       if (!morph) return router.replace(url);
-      const card = `[data-resume-card="${CSS.escape(id)}"]`;
+      const card = `[data-resume-card="${master.id}"]`;
       document.startViewTransition(
         () =>
           new Promise<void>((done) => {
@@ -513,7 +533,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       );
     }, 1400);
     return () => clearTimeout(timer);
-  }, [saving, id, router]);
+  }, [saving, router]);
 
   const q = flow.view === "ask" ? flow.queue[flow.at] : undefined;
   const step = q ? `${flow.part}-${keyOf(q)}` : flow.view + (saving ? "-saving" : "");
@@ -534,11 +554,12 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   const read = asking || picking;
   const bar = [
     1,
-    flow.view === "start" ? 0 : read ? 1 : flow.part === "before" && flow.view === "ask" ? 0.35 + 0.25 * flow.at : 0.9,
+    flow.view === "start" ? 0 : read ? 1 : flow.part === "before" && flow.view === "ask" ? 0.25 + 0.2 * flow.at : 0.9,
     flow.view === "finish" ? 1 : asking ? flow.at / total : 0,
     saving === "done" ? 1 : saving ? 0.85 : flow.view === "finish" ? 0.4 : 0,
   ];
   const mini = <Mini shown={shown} stale={stale || pending > 0} template={template} onOpen={() => setFull(true)} />;
+  const hub = content?.profile.links.find((l) => siteOf(l.url) === "GitHub");
   const saveButton = (
     <button type="button" onClick={save} disabled={!!saving || !entries} className={buttonClass({ size: "lg" })}>
       {t.save}
@@ -547,7 +568,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
 
   let card: ReactNode;
   if (q) card = <Question q={q} saved={answers[keyOf(q)] ?? noAnswer} stage={stages(lang).find(([, name]) => name === answers.stage?.picks[0])?.[0] ?? loadedMe()?.career_stage ?? undefined} onAnswer={onAnswer} onBack={back} aside={mini} />;
-  else if (flow.view === "start") card = <Start over={over} kept={unread} onText={(words) => void readCv(words)} onGitHub={() => setGithub(true)} onNothing={nothing} problem={problem} />;
+  else if (flow.view === "start") card = <Start over={over} kept={unread} onText={(words) => askLinks(words.slice(0, MAX_CHARS), linksIn(words))} onGitHub={() => setGithub(true)} onNothing={nothing} problem={problem} />;
   else if (flow.view === "reading")
     card = (
       <Frame title={rewriting ? t.rewriting(nameIn(lang, lang)) : t.phases[0]} hint={t.readingHint}>
@@ -579,7 +600,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
           </>
         }
       >
-        <ul className="grid gap-2.5 max-lg:hidden">
+        <ul className="grid grid-cols-1 gap-2.5 max-lg:hidden">
           {list!.slice(0, 7).map((e, i) => (
             <li key={e.public_id} className="ob-tap flex items-center gap-3 text-[15px]" style={{ "--d": `${120 + i * 90}ms` } as React.CSSProperties}>
               <span aria-hidden className="ob-pop grid size-5 shrink-0 place-items-center rounded-full bg-accent-deep text-white" style={{ animationDelay: `${160 + i * 90}ms` }}>
@@ -590,11 +611,17 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
           ))}
           {entries > 7 && <li className="pl-8 text-[14px] text-ink/70">{t.more(entries - 7)}</li>}
         </ul>
+        {hub && !list!.some((e) => e.raw_text.startsWith("https://github.com/")) && (
+          <button type="button" onClick={() => setGithub(true)} className={buttonClass({ variant: "secondary", className: "gap-2 lg:mt-6" })}>
+            <GitHub />
+            {t.projects}
+          </button>
+        )}
       </Frame>
     );
   else
     card = saving ? (
-      <Frame title={saving === "done" ? t.ready : pending ? t.updating : t.writing} hint={saving === "done" ? undefined : slow ? t.slow : t.writingHint} />
+      <Frame title={saving === "done" ? t.ready : pending ? t.updating : t.writing}  />
     ) : (
       <Frame
         title={t.finish}
@@ -684,7 +711,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
             reading={reading}
             working={stale || !!reading || pending > 0 || saving === "writing"}
             note={note}
-            done={saving === "done" ? id : ""}
+            done={saving === "done" ? master.id : ""}
             onOpen={() => setFull(true)}
           />
           {picking && <Fan hand={hand} template={template} made={made} pick={pick} disabled={!!saving} />}
@@ -696,11 +723,14 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       <FullSize open={full} shown={shown} template={template} onOpenChange={setFull} />
       <GitHubImport
         open={github}
-        username=""
+        username={hub ? address(hub.url) : ""}
         onClose={() => setGithub(false)}
-        onAdded={() => {
+        onAdded={(name) => {
           setProblem("");
-          reload().then(warm, (e) => setProblem(explain(e)));
+          reload().then(
+            ({ content: c, all }) => (now.current.view === "found" ? showFound(c, all) : askLinks("", [{ label: "GitHub", url: `https://github.com/${name}` }])),
+            (e) => setProblem(explain(e)),
+          );
         }}
       />
     </div>

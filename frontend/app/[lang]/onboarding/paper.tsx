@@ -9,6 +9,7 @@ import { useLang } from "../lang";
 import { templateOf, type Fillable } from "../templates/data";
 import { label } from "../templates/labels";
 import { Pdf } from "../templates/pdf";
+import type { Fitted } from "./fit";
 
 const text = copy({
   en: {
@@ -31,7 +32,7 @@ const text = copy({
   },
 });
 
-export type Made = { pdf: string; pic: string; rev: number };
+export type Made = Fitted & { rev: number };
 export const tplName = (file: string) => templateOf(file)?.name ?? file;
 
 export function Mini({ shown, stale, template, onOpen }: { shown?: Made; stale: boolean; template: string; onOpen: () => void }) {

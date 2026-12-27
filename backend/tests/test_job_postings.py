@@ -509,7 +509,7 @@ def test_create_scores_the_fit_from_the_master_without_contacts(client, db, gene
     user = make_user(db)
     user.phone = "+55 11 98888-7777"
     db.add(Experience(user_id=user.id, type=ExperienceType.professional, raw_text="raw", position=0,
-                      data={"title": "Backend intern", "organization": "Acme", "bullets": ["Built a <b>Python</b> API"],
+                      data={"title": "Backend intern", "organization": "Acme", "bullets": ["Built a <b>Python</b> <br>API"],
                             "hard_skills": ["Python"], "soft_skills": ["Teamwork"]}))
     db.flush()
     job = client.post(PATH, json=BODY, headers=auth(user)).json()
@@ -517,7 +517,7 @@ def test_create_scores_the_fit_from_the_master_without_contacts(client, db, gene
                                                  "seniority": "intern", "scored_at": None, "met": ["Python"]}
     state = fake_decide.call_args_list[0].kwargs["state"]
     assert "Backend intern" in state and "Build with Python</job_posting>" not in state  # escaped, delimited
-    assert "&lt;b&gt;Python" in state and "98888" not in state and "Teamwork" not in state
+    assert "Python &lt;br&gt;API" in state and "98888" not in state and "Teamwork" not in state
     listed = client.get(PATH, headers=auth(user)).json()[0]
     assert listed["fit"]["score"] == 75
     [call] = calls(db, user, "fit")

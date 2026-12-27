@@ -76,7 +76,7 @@ def test_a_worker_that_cannot_answer_changes_nothing(worker, monkeypatch, answer
                                                     ("experienced", "Engineering Intern", True)])
 def test_one_page_is_for_everyone_but_the_experienced(stage, title, yes):
     assert one_page.wanted(stage, Row(title=title, fit=None)) is yes
-    assert not one_page.wanted(stage, None)
+    assert one_page.wanted(stage, None) is (stage != "experienced")
 
 
 def test_a_weak_project_goes_before_the_best_one_loses_a_line(worker):
@@ -126,3 +126,12 @@ def test_what_still_fits_is_put_back(worker, monkeypatch):
     c = content(("professional", ["Python API", "PostgreSQL schema", "Wrote", long]))
     c["entries"][0]["bullets"] = ["Python API", "PostgreSQL schema", long, "Wrote"]
     assert bullets(one_page.one_page(c, JOB, "classic", "")) == ["Python API", "PostgreSQL schema", "Wrote"]
+
+
+def test_smaller_margins_are_tried_before_a_cut_and_a_look_they_chose_stays(monkeypatch, worker):
+    monkeypatch.setattr(one_page, "compile_pdf", lambda *, tex, **_: CompileResult(200, pdf=pdf(1 if "margin=0.3in" in tex else 2)))
+    tex = "\\documentclass[11pt]{article}\\begin{document}\\input{body}\\end{document}"
+    fitted = one_page.one_page(LONG, None, "classic", tex)
+    assert fitted == LONG | {"setup": {"margin": "narrow"}}
+    wide = LONG | {"setup": {"font": None, "size": None, "margin": "wide"}}
+    assert one_page.one_page(wide, None, "classic", tex) == wide

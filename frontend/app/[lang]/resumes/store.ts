@@ -7,7 +7,7 @@ import type { Lang } from "@/lib/i18n";
 import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
 import { master as masterCard, type Saved } from "./data";
-import type { Folded } from "./model";
+import { masterSkills, type Folded } from "./model";
 
 // What the signed-in pages read from the API, one list per resource, fetched the first time a page asks and
 // shared by every page after; each action writes through the API and updates its list. The server and the first
@@ -154,14 +154,15 @@ export const setPast = (until: string | null) => updateMe({ preferences: { past_
 export function useResumes(): Saved[] | undefined {
   const list = resumes.use().data;
   const exp = experiences.use().data;
+  const template = me.use().data?.preferences?.template ?? masterCard.template;
   return useMemo(() => {
     if (!list) return undefined;
     const updated = exp?.reduce((a, e) => (e.updated_at > a ? e.updated_at : a), "") || masterCard.updated;
     return [
-      { ...masterCard, updated },
+      { ...masterCard, template, updated },
       ...list.map((r) => ({ id: r.public_id, title: r.title, template: r.template, job: r.job_posting_id ?? undefined, updated: r.updated_at, version: r.version })),
     ];
-  }, [list, exp]);
+  }, [list, exp, template]);
 }
 export const reloadResumes = resumes.reload;
 export const useResumesError = () => resumes.use().error;
@@ -388,15 +389,18 @@ export async function updateMe(patch: MePatch) {
 
 export type Master = { content: ResumeContent; ids: string[] };
 // the summary only when they want resumes to open with one (Settings, Personal information)
-export const masterOf = (u: User, list: Experience[]): Master => ({
-  content: {
+export function masterOf(u: User, list: Experience[]): Master {
+  const entries = list.map((e) => ({ type: e.type, ...e.data }));
+  const content = {
     profile: { name: u.name, profession: u.profession, summary: u.preferences?.summary === false ? null : u.summary, email: u.email, phone: u.phone, address: u.address, links: u.links },
-    entries: list.map((e) => ({ type: e.type, ...e.data })),
+    entries,
     // its entries' language, not the app's: an English CV in a pt-BR account prints English headings
     language: u.written_in,
-  },
-  ids: list.map((e) => e.public_id),
-});
+    skills: masterSkills(u.preferences?.skill_groups ?? [], entries, u.skills, u.written_in),
+    setup: u.preferences?.master_setup,
+  };
+  return { content, ids: list.map((e) => e.public_id) };
+}
 export async function loadMaster(): Promise<Master> {
   const [u, list] = await Promise.all([api<User>("/me"), api<Experience[]>("/experiences")]);
   experiences.set(list); // onboarding reads through here: the pages after it don't think the account is still empty
@@ -409,16 +413,29 @@ export async function loadMaster(): Promise<Master> {
 // PATCH /me, each experience through POST, PATCH or DELETE, and the order. synced is what the API has: each
 // entry's key (model.ts's fold) and its public id, as last written; it's updated as each call lands, so a save
 // after a failed one picks up where it stopped and never adds an entry twice.
-export type Synced = { content: ResumeContent; keys: string[]; ids: Map<string, string> };
-export const syncedOf = (m: Master): Synced => ({ content: m.content, keys: m.content.entries.map((_, i) => `e${i}`), ids: new Map(m.ids.map((id, i) => [`e${i}`, id])) });
+// skills: every one its lines have had while it was open
+export type Synced = { content: ResumeContent; keys: string[]; ids: Map<string, string>; skills: string[] };
+export const syncedOf = (m: Master): Synced => ({ skills: m.content.skills?.flatMap((g) => g.items) ?? [], content: m.content, keys: m.content.entries.map((_, i) => `e${i}`), ids: new Map(m.ids.map((id, i) => [`e${i}`, id])) });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 export async function saveMaster(synced: Synced, next: Folded) {
   const p = next.content.profile;
   const was = synced.content.profile;
   const patch = Object.fromEntries((["name", "phone", "address", "summary", "links"] as const).filter((k) => !same(p[k], was[k])).map((k) => [k, p[k]]));
-  if (Object.keys(patch).length) {
-    await updateMe(patch);
-    synced.content = { ...synced.content, profile: { ...was, ...patch } };
+  // a skill taken off its line leaves the profile and every entry; one written on it goes to the profile
+  const now = next.content.skills ?? [];
+  const shown = now.flatMap((g) => g.items);
+  const gone = synced.skills.filter((s) => !shown.includes(s));
+  const entries = next.content.entries.map((e) => (gone.length ? { ...e, hard_skills: e.hard_skills.filter((s) => !gone.includes(s)) } : e));
+  const grouped = !!synced.skills.length && !same(now, synced.content.skills);
+  const known = (me.read()?.skills ?? []).filter((s) => !gone.includes(s));
+  const skills = grouped ? { skills: [...known, ...shown.filter((s) => !known.includes(s) && !entries.some((e) => e.hard_skills.includes(s)))] } : {};
+  const setup = next.content.setup ?? null;
+  const look = (s: ResumeContent["setup"]) => [s?.font || null, s?.size || null, s?.margin || null];
+  const preferences = { ...(grouped ? { skill_groups: now } : {}), ...(same(look(setup), look(synced.content.setup)) ? {} : { master_setup: setup }) };
+  if (Object.keys(patch).length || Object.keys(preferences).length) {
+    await updateMe({ ...patch, ...skills, ...(Object.keys(preferences).length ? { preferences } : {}) });
+    synced.content = { ...synced.content, profile: { ...was, ...patch }, skills: next.content.skills, setup };
+    synced.skills = [...new Set([...synced.skills, ...shown])];
   }
   const before = new Map(synced.keys.map((k, i) => [k, synced.content.entries[i]]));
   for (const k of synced.keys)
@@ -428,14 +445,14 @@ export async function saveMaster(synced: Synced, next: Folded) {
       synced.ids.delete(k);
     }
   for (const [i, k] of next.keys.entries()) {
-    const { type, ...data } = next.content.entries[i];
+    const { type, ...data } = entries[i];
     const id = synced.ids.get(k);
     if (!id) synced.ids.set(k, (await api<Experience>("/experiences", { method: "POST", body: { type, data: data satisfies ExperienceData } })).public_id);
-    else if (!same(before.get(k), next.content.entries[i])) await api(`/experiences/${id}`, { method: "PATCH", body: { type, data } });
+    else if (!same(before.get(k), entries[i])) await api(`/experiences/${id}`, { method: "PATCH", body: { type, data } });
   }
   const order = next.keys.map((k) => synced.ids.get(k)!);
   if (!same(order, synced.keys.map((k) => synced.ids.get(k)))) await api("/experiences/order", { method: "PUT", body: { ids: order } });
-  synced.content = next.content;
+  synced.content = { ...next.content, entries };
   synced.keys = next.keys;
   reloadExperiences();
 }

@@ -118,7 +118,7 @@ def test_it_proposes_what_the_readme_says_and_saves_nothing(client, db, github, 
     # the dates are GitHub's; the claim and the tool the README doesn't have are gone, one from a code block included
     assert found["data"] | {"section": None} == {
         "title": "Fila do Bandejão", "organization": None, "start": "2024-03", "end": "2024-11", "location": None, "section": None, "url": None, "code": None,
-        "bullets": ["Built a web app that shows the cafeteria queue, used by 600 students"], "hard_skills": ["TypeScript", "React", "FastAPI"], "soft_skills": []}
+        "bullets": ["Built a web app that shows the cafeteria queue, used by <b>600 students</b>"], "hard_skills": ["TypeScript", "React", "FastAPI"], "soft_skills": []}
     assert found["raw_text"].startswith("https://github.com/ana/fila-bandejao\n") and "img.shields.io" not in found["raw_text"]
     assert db.scalars(select(Experience).where(Experience.user_id == ana.id)).all() == []
     sent = next(c.kwargs for c in written.call_args_list if "Bandej" in c.kwargs["contents"])
@@ -200,7 +200,7 @@ def test_a_group_project_is_found_by_their_commits_and_says_only_what_they_did(c
         "Built the watering alerts of horta, sent by e-mail", "Read the soil sensor over MQTT", "Built the Django admin"]))
     [found] = client.post(PATH, json={"username": "ana"}, headers=auth(ana)).json()["proposals"]
     assert (found["data"]["start"], found["data"]["end"]) == ("2024-04", "2024-06")  # theirs, not the project's
-    assert found["data"]["bullets"] == ["Built the watering alerts of horta, sent by e-mail", "Read the soil sensor over MQTT"]
+    assert found["data"]["bullets"] == ["Built the watering alerts of horta, sent by e-mail", "Read the soil sensor over <b>MQTT</b>"]
     assert found["data"]["hard_skills"] == ["MQTT"]
     assert "Read the soil sensor over MQTT" in found["raw_text"]
     sent = shown(written.call_args.kwargs)

@@ -10,6 +10,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from html import escape
+from itertools import takewhile
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
@@ -324,6 +325,33 @@ def bolded(bullets: list[str], phrases: list[str], skills: list[str]) -> list[st
     return out
 
 
+# a number and what it counts, or a share or an amount alone: "12,000 weekly reports", "40%", "R$2M"
+_COUNTED = re.compile(r"(?<![\w.,/$-])((?:US\$|R\$|[$€£])\s?)?(\d[\d.,]*\d|\d)(\+|%|[kKM]\b)?(?![\w/])((?:\s+[a-zà-ÿ-]{3,}){0,3})")
+_LABEL = re.compile(r"^([^\W\d][^:.;,<>]{2,38}:)(?=\s)")
+
+
+def emphasized(bullets: list[str], skills: list[str]) -> list[str]:
+    """The bullets with what a recruiter's eye should land on in bold, with no AI: a label they open with, their numbers with
+    what those count, and the entry's tools, each once. A bullet with marks of its own stays as it is."""
+    phrases = []
+    for bullet in bullets:
+        for money, number, unit, after in _COUNTED.findall(bullet):
+            words = list(takewhile(lambda w: w not in SMALL, after.split()))[:2]
+            if (words or money or unit) and not re.fullmatch(r"(?:19|20)\d\d", number):
+                phrases.append(" ".join([f"{money}{number}{unit}", *words]))
+    label = {i: m[1] for i, b in enumerate(bullets) if (m := _LABEL.match(b))}
+    marked = iter(bolded([b for i, b in enumerate(bullets) if i not in label], [*phrases, *skills], skills))
+    return [f"<b>{label[i]}</b>{b[len(label[i]):]}" if i in label and len(b) <= 293 else b if i in label else next(marked)
+            for i, b in enumerate(bullets)]
+
+
+MARKUP = re.compile(r"</?[biu]>")  # what a bullet may carry
+
+
+def unbold(text: str) -> str:
+    return re.sub(r"</?b>", "", text)
+
+
 Bullet = Annotated[str, Field(min_length=1, max_length=300)]
 
 _LANGUAGE = TypeAdapter(ResumeLanguage)
@@ -481,7 +509,9 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     """
     # the user's own bullets, in the first person: they print as they are where a rewrite isn't worth it
     pt = language_of(" ".join(b for e in experiences for b in e.data.get("bullets", []))) == "pt-BR"
-    facts = {e.public_id: e.data | {"bullets": [voiced(b, pt) for b in e.data.get("bullets", [])]} for e in experiences}
+    # without the Master's bold: what stands out for this job is chosen again below
+    facts = {e.public_id: e.data | {"bullets": [voiced(unbold(b), pt) for b in e.data.get("bullets", [])]} for e in experiences}
+    theirs = {voiced(unbold(b), pt): voiced(b, pt) for e in experiences for b in e.data.get("bullets", []) if "<b>" in b}
     master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in facts[e.public_id].items() if k != "soft_skills" and (k != "section" or v)}}
               for e in experiences]
     plan = job is not None and change is None  # a new resume for a job: choose first, then word each entry on its own
@@ -655,8 +685,14 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         if headline and headline != profile["profession"]:
             lines.append({"now": [headline], "was": [profile["profession"]] if profile["profession"] else []})
         gone = left_out([{**facts[e.public_id], "type": e.type.value} for e in experiences], entries, lines)
+    if change is None:
         for entry, printed in zip(tailored.entries, entries):
-            marked = dict(zip(printed["bullets"], bolded(printed["bullets"], entry.bold, list(known.values()))))
+            said = printed["bullets"]
+            if plan:
+                bold = [b if "<b>" in b else theirs.get(b, b) for b in bolded(said, entry.bold, list(known.values()))]
+            else:
+                bold = emphasized([theirs.get(b, b) for b in said], printed["hard_skills"])
+            marked = dict(zip(said, bold))
             printed["bullets"] = [marked[b] for b in printed["bullets"]]
             for line in lines:  # a rewrite is found on the resume by what it says there
                 if all(t in marked for t in line["now"]):

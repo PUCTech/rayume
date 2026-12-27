@@ -21,6 +21,9 @@ export type ExperienceData = {
   code?: string | null; // its exam's code, CLF-C02, which the API fills for the ones it knows
 };
 
+// a bullet where only its words show
+export const plain = (s: string) => s.replace(/<\/?[biu]>/g, "");
+
 export type Experience = {
   public_id: string;
   type: Kind;

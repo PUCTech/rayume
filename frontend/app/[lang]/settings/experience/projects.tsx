@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowSquareOut } from "@/components/icons";
-import type { GitHubRead } from "@/lib/experiences";
+import { plain, type GitHubRead } from "@/lib/experiences";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 
@@ -34,7 +34,7 @@ export function Projects({ proposals, off, disabled, onOff, className = "" }: { 
                 <span aria-hidden className="select-none text-success-text">
                   +
                 </span>
-                {b}
+                {plain(b)}
               </p>
             ))}
             {p.data.hard_skills.length > 0 && <p className="px-4 py-2.5 text-[13px] leading-5 text-ink/70">{p.data.hard_skills.join(", ")}</p>}

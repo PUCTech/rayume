@@ -7,7 +7,7 @@ import { Accordion } from "@base-ui/react/accordion";
 import { WarningCircle as AlertCircle, ArrowDown, ArrowUp, Check, CaretDown as ChevronDown, CircleNotch as LoaderCircle, Plus, Sparkle as Sparkles, Trash as Trash2, X } from "@/components/icons";
 import { say as sayAny } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
-import { caps, correctProfile, correctWords, createExperience, deleteExperience, kinds, listExperiences, masterTexts, refineExperience, reorderExperiences, translateMaster, updateExperience, type EntryWords, type Experience as Entry, type ExperienceData, type Kind, type MasterTexts, type ProfileWords } from "@/lib/experiences";
+import { caps, correctProfile, correctWords, createExperience, deleteExperience, kinds, listExperiences, masterTexts, plain, refineExperience, reorderExperiences, translateMaster, updateExperience, type EntryWords, type Experience as Entry, type ExperienceData, type Kind, type MasterTexts, type ProfileWords } from "@/lib/experiences";
 import { GitHub } from "../../(auth)/form";
 import { Dates, input, Labeled, quiet, Text } from "../../resumes/content";
 import { master } from "../../resumes/data";
@@ -218,8 +218,6 @@ function groupsOf(entries: Entry[]): Group[] {
   return kinds.flatMap((kind) => [{ key: kind, kind, mine: entries.filter((e) => e.type === kind && !e.data.section) }, ...(kind === "project" ? named.values() : [])]);
 }
 
-// bullets keep <b>, <i> and <u> (docs/backend/api.md); the form shows and writes plain text
-const plain = (s: string) => s.replace(/<\/?[biu]>/g, "");
 const skills = (s: string) => [...new Set(s.split(",").map(tidy).filter(Boolean))];
 
 // what went wrong, in words, by the API's status (ApiError: 0 means it wasn't reached)

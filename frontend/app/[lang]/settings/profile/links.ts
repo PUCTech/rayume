@@ -1,3 +1,6 @@
+import type { Link } from "@/lib/auth";
+
+
 // "github.com/you" is a link too: the API takes http(s) only, so a bare address gets https://
 export const withScheme = (url: string) => (/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`);
 export const isWebUrl = (url: string) => {
@@ -41,3 +44,29 @@ export const siteOf = (url: string): Site | null => {
 export const shown = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
 // the same address however it was typed, so a link isn't added twice
 export const sameLink = (a: string, b: string) => shown(a).toLowerCase() === shown(b).toLowerCase();
+
+const PROFILE = /^https?:\/\/((www\.)?github\.com\/[\w-]+\/?$|([a-z]+\.)?linkedin\.com\/in\/)/i;
+// a site of their own is "Portfolio" in both languages: the CV may not be in the page's
+export const PORTFOLIO = "Portfolio";
+export const labelled = (url: string): Link => ({ label: siteOf(url) ?? PORTFOLIO, url });
+
+// Where a CV's header points: a PDF that says "LinkedIn" keeps the address in a link over the word, which its text doesn't have.
+// Only the lines that hold an email, a phone or a profile: a link further down is a project's or an employer's.
+export function headerLinks(marks: { url: string; y: number }[]): string[] {
+  const own = marks.filter((m) => /^(mailto|tel):/i.test(m.url) || PROFILE.test(m.url));
+  return [...new Set(marks.filter((m) => isWebUrl(m.url) && own.some((o) => Math.abs(o.y - m.y) <= 20)).map((m) => m.url))];
+}
+
+// the person's own links in a CV's text: written out at its top, or listed under it by pdfText (onboarding/cv.ts)
+export function linksIn(cv: string): Link[] {
+  const lines = cv.split("\n").map((l) => l.trim()).filter(Boolean);
+  const listed = (l: string) => {
+    const url = l.slice(l.indexOf(": ") + 2);
+    return isWebUrl(url) && l === `${labelled(url).label}: ${url}`;
+  };
+  const found = [...lines.slice(0, 12), ...lines.slice(12).filter(listed)].join("\n").match(/(?:https?:\/\/|www\.|(?:[a-z]+\.)?linkedin\.com\/in\/|github\.com\/)[^\s|,;()<>•·]+/giu) ?? [];
+  return found
+    .map((u) => withScheme(u.replace(/[.:]+$/, "")))
+    .filter((u, i, all) => isWebUrl(u) && (PROFILE.test(u) || !["GitHub", "LinkedIn"].includes(siteOf(u) ?? "")) && all.findIndex((x) => sameLink(x, u)) === i)
+    .map(labelled);
+}

@@ -3,7 +3,7 @@ from types import SimpleNamespace as Row
 import pytest
 
 from backend.latex import build_body
-from backend.resume_tailor import _in_order, bolded, closest, fits_one_page, for_internship, grounded, lost, new_field, newest_first, stems, tidied, with_facts, without_praise, worth_it
+from backend.resume_tailor import _in_order, bolded, closest, emphasized, fits_one_page, for_internship, grounded, lost, new_field, newest_first, stems, tidied, with_facts, without_praise, worth_it
 from backend.schemas import ResumeContent
 
 
@@ -167,3 +167,15 @@ def test_bold_lands_on_numbers_and_tools_only():
     assert bolded(lines, said, ["Redis"]) == [
         "Cut report time by <b>40%</b> with <b>Redis</b> for 1,200 clinics in the north", lines[1], lines[2]]
     assert bolded(["Cut costs by 40%"], ["Cut costs by 40%"], []) == ["Cut costs by 40%"]  # the whole line isn't an emphasis
+
+
+def test_numbers_and_tools_stand_out_with_no_ai():
+    skills = ["Next.js", "React", "TypeScript", "C"]
+    assert emphasized(["Built a dashboard with Next.js and React for over 12,000 weekly reports for an app",
+                       "Cut the build time by 40% in 2024 with React and TypeScript, on call 24/7",
+                       "Relevant Activities: Director, PUC Tech League; 3 talks given",
+                       "Wrote <i>all</i> the docs in React", "Reached level C1 in English"], skills) == [
+        "Built a dashboard with Next.js and <b>React</b> for over <b>12,000 weekly reports</b> for an app",
+        "Cut the build time by <b>40%</b> in 2024 with React and <b>TypeScript</b>, on call 24/7",
+        "<b>Relevant Activities:</b> Director, PUC Tech League; 3 talks given",
+        "Wrote <i>all</i> the docs in React", "Reached level C1 in English"]

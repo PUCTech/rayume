@@ -795,6 +795,10 @@ class Preferences(BaseModel):
     side_panel: bool = False
     # new resumes open with a summary, when the profile has one; off keeps the text and leaves it out
     summary: bool = True
+    # how the Master Resume prints: its type and margins, and its Technical Skills lines, as the CV had them. The skills
+    # themselves are users.skills and the entries' own: one that is in neither isn't printed
+    master_setup: ResumeSetup | None = None
+    skill_groups: list[SkillGroup] = Field([], max_length=8)
     # starting a new job search: jobs saved up to this moment (the created_at of the newest one then), and the resumes
     # tailored to them, are "past" on the site. Null: everything is current
     past_jobs_until: AwareDatetime | None = None
@@ -806,7 +810,7 @@ class Preferences(BaseModel):
     # when they last opened the bell: what came up after it is new
     bell_seen_at: AwareDatetime | None = None
 
-    @field_validator("template", "tailor_action", "page_button", "side_panel", "summary", "reminder_emails", mode="before")
+    @field_validator("template", "tailor_action", "page_button", "side_panel", "summary", "reminder_emails", "skill_groups", mode="before")
     @classmethod
     def reject_explicit_null(cls, value: object) -> object:
         if value is None:

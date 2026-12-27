@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { onboard, open, signUp } from "./helpers";
+import { makeResume, onboard, open, signUp } from "./helpers";
 import { api } from "./stack";
 
 test("someone else's resume is a 404, never their data", async ({ browser }) => {
   const owner = await browser.newPage();
   await onboard(owner);
+  await makeResume(owner);
   await open(owner, "/resumes");
   await owner.getByRole("link", { name: "Open My resume" }).click();
   await expect(owner).toHaveURL(/\/resumes\/[\w-]{12}$/);

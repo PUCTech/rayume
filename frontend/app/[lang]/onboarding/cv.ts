@@ -1,4 +1,5 @@
 import { copy, pageLang } from "@/lib/i18n";
+import { headerLinks, labelled, shown } from "../settings/profile/links";
 import { readLattes } from "./lattes";
 
 const text = copy({
@@ -62,8 +63,11 @@ export async function pdfText(file: File) {
     const doc = await task.promise;
     const pages = Math.min(doc.numPages, MAX_PAGES);
     let found = "";
+    let links: string[] = [];
     for (let i = 1; i <= pages; i++) {
-      const { items } = await (await doc.getPage(i)).getTextContent();
+      const page = await doc.getPage(i);
+      const { items } = await page.getTextContent();
+      if (i === 1) links = headerLinks((await page.getAnnotations()).flatMap((a) => (typeof a.url === "string" ? [{ url: a.url, y: a.rect[1] }] : [])));
       for (const it of items) if ("str" in it) found += it.str + (it.hasEOL ? "\n" : "");
       found += "\n\n";
     }
@@ -72,7 +76,8 @@ export async function pdfText(file: File) {
       .replace(/\n{3,}/g, "\n\n")
       .trim();
     if (!found) throw new Error(t.noText);
-    return found.slice(0, MAX_CHARS);
+    const hidden = links.filter((u) => !found.includes(shown(u))).map((u) => `\n${labelled(u).label}: ${u}`).join("");
+    return found.slice(0, MAX_CHARS - hidden.length) + hidden;
   } catch (e) {
     throw e instanceof Error && !e.name.endsWith("Exception") ? e : new Error(t.unreadable);
   } finally {

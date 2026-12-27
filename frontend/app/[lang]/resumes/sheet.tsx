@@ -5,7 +5,7 @@ import { api, type Resume, type ResumeContent, type ResumeEntry } from "@/lib/ap
 import { masterOf, useExperiences, useMe } from "./store";
 import { master, type Saved } from "./data";
 import { groupsOf } from "./model";
-import { wordsFor, type ResumeLang } from "./tex";
+import { strip, wordsFor, type ResumeLang } from "./tex";
 
 // A resume card's page: the resume's own content (name, contact, its sections and bullets) laid out as a small
 // sheet, so every card looks like the person's resume and no two look alike. It's a sketch in the site's serif, not
@@ -69,7 +69,7 @@ function Page({ c }: { c: ResumeContent }) {
                 </p>
                 {e.bullets.slice(0, 2).map((b, j) => (
                   <p key={j} className="line-clamp-2 pl-[1.6cqw] -indent-[1.2cqw]">
-                    •&nbsp;{b}
+                    •&nbsp;{strip(b)}
                   </p>
                 ))}
               </div>

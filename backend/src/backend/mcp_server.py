@@ -1287,7 +1287,8 @@ async def save_tailored_resume(
             db.commit()  # the compiles take seconds: give the connection back meanwhile
             shorter = one_page.one_page(content, job, *page)
             _refuse(["it takes more than one page. Leave out these, the least related to the job, or shorten others by as many lines: "
-                     + "; ".join(own_model.cuts(content, shorter))] if shorter != content else [])
+                     + "; ".join(own_model.cuts(content, shorter))] if shorter["entries"] != content["entries"] else [])
+            content = shorter
         if current:
             current = resumes.still_current(db, u, resume_id, base_version)
             saved = resumes.save_version(db, u, resumes.next_version(current, content=content))

@@ -8,6 +8,7 @@ import json
 import re
 import unicodedata
 from html import escape
+from typing import Annotated
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -16,7 +17,8 @@ from .exam_codes import exam_code
 from .experience_refine import link_in, remove_new_contacts, strip_new_contacts
 from .models import ExperienceType
 from .languages import VOICE, first_person
-from .schemas import ProfileSkills, ExperienceData, Link, ResumeLanguage
+from .resume_tailor import emphasized
+from .schemas import SkillGroup, ExperienceData, Link, ResumeLanguage
 
 INSTRUCTION = (
     "Turn the text of the user's CV into structured data for an ATS-friendly resume. "
@@ -25,7 +27,7 @@ INSTRUCTION = (
     "stronger than the text (keep 'basic', 'some', 'helped' as written). "
     "entries: one per job, school, project, certification or volunteering role, in the CV's order; never merge two "
     "into one entry. Events where one thing was shown (fairs, talks) are bullets of one entry. A skills, languages or interests section is never an entry, but each certification is one wherever the CV lists it, even in such a section. type: professional for any paid "
-    "or credited role (internships, teaching or research assistants, monitors included) and for a role in a student league, club or junior company, when the CV gives it dates or lines of its own (listed under a school with neither, it is a bullet of that school, like 'Director, Chess Club'); volunteering only when the "
+    "or credited role (internships, teaching or research assistants, monitors included) and for a role in a student league, club or junior company, when the CV gives it dates or lines of its own (listed under a school with neither, it is a line of that school); volunteering only when the "
     "CV says volunteer or unpaid. organization: only the name the CV gives for that entry, else null. location: only "
     "a place the CV gives for that entry itself, else null; never the address from the CV's header. "
     "source: the CV's own lines for that entry, copied as they are. "
@@ -34,7 +36,8 @@ INSTRUCTION = (
     "end is null while it is current; one date alone (a project 'in 2024') sets end to the same as start, unless the "
     "text says it is ongoing. "
     "bullets: at most 8, each under 300 characters, starting with a verb in the past tense (present tense only for an "
-    "entry that is current), keeping the text's results and its numbers exactly. " + VOICE +
+    "entry that is current), keeping the text's results and its numbers exactly. A school's line that lists roles, activities, "
+    "courses or honours is one bullet, copied as the CV writes it with no verb added, like 'Activities: Director, Chess Club; Member, Debate Team'. " + VOICE +
     "section: the CV's own heading for the entry when it isn't one of experience, projects, education, certifications or "
     "volunteering, as the CV writes it and under 40 characters, like 'Hackathons', 'Leadership' or 'Prêmios'; a hackathon, an award, a "
     "competition or a publication the CV lists among other things gets the heading that names it, in the CV's language; else null. "
@@ -46,7 +49,9 @@ INSTRUCTION = (
     "soft_skills: only ones that entry's own lines show; a soft skill listed in no entry is left out. "
     "profile: profession (a short title like Backend Developer), summary (only if the CV has a paragraph about the person, under 600 "
     "characters; most CVs don't, and then it is null: never write one), summary_source (the first line of that paragraph, exactly as the CV has it, or null), phone, address (city and country only) and links, each exactly as the CV writes it, or null. "
-    "profile.skills: everything the CV's skills and languages sections list, one item each, as the CV writes it: tools, "
+    "profile.skills: everything the CV's skills and languages sections list, in groups. label: the CV's own heading of that line, "
+    "like 'Databases'; a list without headings gets short ones a developer would use, in the CV's language ('Languages', "
+    "'Frameworks & Web', 'Databases', 'Tools'), at most 8, and spoken languages are a group of their own. items: one each, as the CV writes it: tools, "
     "languages, libraries, methods, and every spoken language with its level, like 'English (fluent)'; 'AWS (EC2, S3)' is "
     "AWS, EC2 and S3. Never a soft skill, a heading or a certification. "
     "Write in the language of the text, and never translate it. language: the BCP 47 tag of the language the CV's "
@@ -62,6 +67,11 @@ class ImportedEntry(ExperienceData):
     source: str = Field("", max_length=5000)
 
 
+class ImportedSkills(BaseModel):
+    label: str = Field("", max_length=40)
+    items: list[Annotated[str, Field(max_length=40)]] = Field([], max_length=60)
+
+
 class ImportedProfile(BaseModel):
     profession: str | None = Field(None, max_length=100)
     summary: str | None = Field(None, max_length=2000)
@@ -69,7 +79,7 @@ class ImportedProfile(BaseModel):
     phone: str | None = Field(None, max_length=30)
     address: str | None = Field(None, max_length=200)
     links: list[dict] = Field([], max_length=10)
-    skills: ProfileSkills = []
+    skills: list[ImportedSkills] = Field([], max_length=12)
 
 
 class Imported(BaseModel):
@@ -91,7 +101,8 @@ def response_schema() -> dict:
     link = {"type": "object", "required": ["label", "url"], "properties": {"label": text, "url": text}}
     profile = {"type": "object", "properties": {
         "profession": nullable, "summary": nullable, "summary_source": nullable, "phone": nullable, "address": nullable,
-        "links": {"type": "array", "items": link}, "skills": texts,
+        "links": {"type": "array", "items": link},
+        "skills": {"type": "array", "items": {"type": "object", "required": ["label", "items"], "properties": {"label": text, "items": texts}}},
     }}
     return {"type": "object", "required": ["entries", "language"], "properties": {
         "language": text, "profile": profile, "entries": {"type": "array", "items": entry},
@@ -148,6 +159,34 @@ def _accents(cv: str) -> str:
 def _whole(skills: list[str]) -> list[str]:
     """Without a parenthesis the 40-character cap cut open: "C Standard Library (stdio, strin" is "C Standard Library"."""
     return [w for s in skills if (w := re.sub(r"\s*\([^)]*$", "", s))]
+
+
+def merge_groups(mine: list[dict], new: list[dict]) -> list[dict]:
+    """The Technical Skills lines with another CV's added: under the heading it shares, else on a line of its own, each skill once."""
+    out = [{"label": g["label"], "items": [*g["items"]]} for g in mine]
+    seen = {s.casefold() for g in out for s in g["items"]}
+    for g in new:
+        items = [s for s in g["items"] if not (s.casefold() in seen or seen.add(s.casefold()))]
+        if same := next((o for o in out if o["label"].casefold() == g["label"].casefold()), None):
+            same["items"] = (same["items"] + items)[:20]
+        elif items and len(out) < 8:
+            out.append({"label": g["label"], "items": items})
+    return out
+
+
+# "Served as Director, Chess Club." for a CV that says "Director, Chess Club"
+PADDED = re.compile(r"(?:served as|acted as|worked as|was|been|atuei como|atuou como|fui|foi)\s+(?:(?:an?|the|uma?|o|a)\s+)?", re.IGNORECASE)
+
+
+def _as_written(bullet: str, cv: str) -> str:
+    """The bullet without a verb put before words the CV has as they are, nor its first verb in the third person."""
+    flat = lambda s: " ".join(s.casefold().split())  # noqa: E731
+    first, _, after = bullet.partition(" ")
+    if first.endswith("s") and after and flat(f"{first[:-1]} {after}").rstrip(".") in flat(cv) and flat(bullet).rstrip(".") not in flat(cv):
+        return f"{first[:-1]} {after}"
+    m, whole = PADDED.match(bullet), flat(cv)
+    rest = bullet[m.end():].rstrip(". ") if m else ""
+    return rest[0].upper() + rest[1:] if rest and flat(rest) in whole and flat(bullet).rstrip(".") not in whole else bullet
 
 
 def _placed(location: str, source: str) -> bool:
@@ -217,6 +256,7 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
     entries = []
     for entry in out.entries:
         entry.hard_skills = _whole(entry.hard_skills)
+        entry.bullets = [_as_written(b, cv) for b in entry.bullets]
         if (out.language or "").lower().startswith("pt"):
             entry.bullets = [first_person(b) for b in entry.bullets]
         data, dropped = strip_new_contacts(ExperienceData.model_validate(entry.model_dump()), cv)
@@ -227,6 +267,7 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
         data = data.model_copy(update={"url": link_in(entry.type, entry.source)})
         data = ai.fill_dates(data, entry.source)  # the model sometimes drops dates its lines plainly give
         # the CV's lines become raw_text, so /refine can run on the entry later; "" when the model gave none
+        data = data.model_copy(update={"bullets": emphasized(data.bullets, data.hard_skills)})
         saved = data.model_dump(mode="json")
         entries.append((entry.type, entry.source.strip(), saved | {"code": exam_code(entry.type, saved)}))
 
@@ -260,8 +301,11 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
     # only what the CV says and no entry already has
     on_entries = {s.casefold() for _, _, data in entries for s in data["hard_skills"]}
     text = " ".join(cv.casefold().split())
-    if skills := merge_skills([], [s for s in _whole(out.profile.skills) if s.casefold() not in on_entries and _listed(s, text)]):
+    groups = [(g.label.strip().rstrip(":"), [s for s in _whole(g.items) if _listed(s, text)][:20]) for g in out.profile.skills]
+    if skills := merge_skills([], [s for _, items in groups for s in items if s.casefold() not in on_entries]):
         profile["skills"] = skills
+    if groups := [SkillGroup(label=label, items=items).model_dump() for label, items in groups if label and items][:8]:
+        profile["skill_groups"] = groups
 
     return entries, profile, usage, stripped
 

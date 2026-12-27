@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { onboard, open } from "./helpers";
+import { makeResume, onboard, open } from "./helpers";
 import { api } from "./stack";
 
 async function saveJob(page: Page, title: string, company: string) {
@@ -175,6 +175,7 @@ test("what two jobs ask for and the resume doesn't show becomes a question, and 
 
 test("a deleted resume comes back from Undo, and later from Recently deleted", async ({ page }) => {
   await onboard(page);
+  await makeResume(page);
   await open(page, "/resumes");
   const card = page.getByRole("link", { name: /^Open (?!Master)/ });
   const title = (await card.getAttribute("aria-label"))!.replace("Open ", "");

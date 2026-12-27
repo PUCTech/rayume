@@ -162,7 +162,7 @@ def test_a_mixed_master_makes_a_resume_in_one_language(client, db, world, model)
     model.words = WORDS | {PT["title"]: "Backend Engineer", "Remoto": "Remote", PT["bullets"][0]: "Built the payments API used by 3,000 stores"}
     content = new_resume(client, world).json()["content"]
     assert content["language"] == "en"
-    assert content["entries"][2]["bullets"] == ["Built the payments API used by 3,000 stores"]
+    assert content["entries"][2]["bullets"] == ["Built the payments API used by <b>3,000 stores</b>"]
 
 
 def test_corrections_stay_and_say_when_the_original_changed(client, db, world, model):

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ResumeContent } from "@/lib/api";
-import { buildBody, entriesOf, fold, startDoc } from "./model";
+import { buildBody, entriesOf, fold, masterSkills, startDoc } from "./model";
 import { dates, outline, styled, undates, withDoc, withJob, withLine, withLink, withoutEntry, withoutJob, withProject, type Doc } from "./tex";
 
 const base: ResumeContent = {
@@ -183,6 +183,21 @@ describe("grouped skills", () => {
     const { content } = fold(grouped, b, { ...doc, runs: { [line.key]: "PostgreSQL, Redis" } });
     expect(content.skills).toEqual([{ label: "Languages", items: ["Python", "TypeScript"] }, { label: "Databases", items: ["PostgreSQL", "Redis"] }]);
     expect(content.entries.map((e) => e.hard_skills)).toEqual(base.entries.map((e) => e.hard_skills));
+  });
+});
+
+describe("the Master's skills", () => {
+  const groups = [{ label: "Languages", items: ["Python", "Java"] }, { label: "Databases", items: ["PostgreSQL"] }];
+  it("keeps the CV's groups, drops what they no longer know and lists what the page says nowhere else", () => {
+    expect(masterSkills(groups, base.entries, ["PostgreSQL"], "en")).toEqual([{ label: "Languages", items: ["Python"] }, { label: "Databases", items: ["PostgreSQL"] }, { label: "Skills", items: ["Redis", "React"] }]);
+    expect(masterSkills(groups, [], [], "en")).toBeUndefined();
+    expect(masterSkills([], base.entries, [], "en")).toBeUndefined();
+  });
+  it("stays within the eight lines a resume keeps", () => {
+    const eight = Array.from({ length: 8 }, (_, i) => ({ label: `L${i}`, items: [`s${i}`] }));
+    const got = masterSkills(eight, [], [...eight.flatMap((g) => g.items), "React"], "en")!;
+    expect(got).toHaveLength(8);
+    expect(got[7].items).toEqual(["s7", "React"]);
   });
 });
 

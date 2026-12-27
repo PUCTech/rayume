@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { api } from "./stack";
 
 // the forms are client components: a click before hydration is lost, so wait until the page's first calls are done
 export async function open(page: Page, path: string) {
@@ -40,11 +41,18 @@ export async function logIn(page: Page, user: { email: string; password: string 
   await page.getByRole("button", { name: /^(Sign in|Log in)$/ }).click();
 }
 
-// onboarding's first card: a CV pasted instead of dropped
+// the links step, right after a CV (or no CV) is handed over: nothing is read before it
+export async function noLinks(page: Page) {
+  await expect(page.getByRole("heading", { name: "Where can people find you?" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+
+// onboarding's first card: a CV pasted instead of dropped, and no links to add
 export async function pasteCv(page: Page, cv: string) {
   await page.getByRole("button", { name: "Paste it or say it" }).click();
   await page.getByRole("textbox", { name: "Paste it or say it" }).fill(cv);
   await page.getByRole("button", { name: "Read it" }).click();
+  await noLinks(page);
 }
 
 // where they are and what they're going for, asked while the CV is read
@@ -54,17 +62,25 @@ export async function aboutYou(page: Page) {
   await page.getByRole("button", { name: "Skip" }).click();
 }
 
-// sign-up, then onboarding from a pasted CV straight to its first resume, which ends on /resumes
+// sign-up, then onboarding from a pasted CV straight to the Master Resume, which ends on /resumes
 export async function onboard(page: Page) {
   const user = await signUp(page);
   await pasteCv(page, CV);
   await aboutYou(page);
   await expect(page.getByRole("heading", { name: /it's already a resume/ })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Save my resume" }).click();
-  // the AI writes it (faked); the page gets its tick, then drops into /resumes
+  // the page gets its tick, then drops into /resumes
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveURL(/\/resumes(\?new=\w+)?$/, { timeout: 10_000 });
   return user;
+}
+
+// a resume beside the master, from everything they've done
+export async function makeResume(page: Page, title = "My resume") {
+  const { access_token } = await (await page.request.post(`${api}/auth/refresh`)).json();
+  const res = await page.request.post(`${api}/resumes`, { headers: { Authorization: `Bearer ${access_token}` }, data: { title, template: "classic" } });
+  expect(res.status()).toBe(201);
+  return (await res.json()) as { public_id: string };
 }
 
 // the API logs the reset code, with whom it's for, when RESEND_API_KEY is unset on localhost (playwright.config.ts);

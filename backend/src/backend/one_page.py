@@ -1,4 +1,4 @@
-"""A tailored resume cut until its typeset page count is one (docs/direction.md, Length)."""
+"""A resume set tighter, then cut, until its typeset page count is one (docs/direction.md, Length)."""
 
 import logging
 import re
@@ -15,6 +15,8 @@ from .schemas import ResumeContent
 
 log = logging.getLogger(__name__)
 PUT_BACK = 4  # each try is a compile
+# tried before any line is cut: small margins cost the reader less than a missing project
+TIGHTER = ({"margin": "narrow"}, {"margin": "narrow", "size": "10"})
 _COUNT = re.compile(rb"/Type\s*/Pages\b[^>]*?/Count\s+(\d+)|/Count\s+(\d+)[^>]*?/Type\s*/Pages\b")
 
 
@@ -30,7 +32,7 @@ def page_count(pdf: bytes) -> int:
 
 
 def wanted(user_stage: str | None, job: JobPosting | None) -> bool:
-    return job is not None and (user_stage != "experienced" or for_internship(job))
+    return user_stage != "experienced" or for_internship(job)
 
 
 def cut_order(content: dict, job: str) -> list[tuple[int, int | None]]:
@@ -84,8 +86,15 @@ def without(content: dict, cuts: list[tuple[int, int | None]]) -> dict:
         for i, e in enumerate(content["entries"]) if (i, None) not in gone]}
 
 
-def one_page(content: dict, job: JobPosting, template: str, tex: str) -> dict:
-    """`content` with as little left out as makes it one page. As it is when it already fits, when nothing makes it fit
+def tighter(content: dict) -> list[dict]:
+    """`content` in each look worth trying before a cut. What the person chose in its setup stays."""
+    mine = {k: v for k, v in (content.get("setup") or {}).items() if v}
+    looks = [content | {"setup": look | mine} for look in TIGHTER]
+    return [c for i, c in enumerate(looks) if c["setup"] != mine and c not in looks[:i]]
+
+
+def one_page(content: dict, job: JobPosting | None, template: str, tex: str) -> dict:
+    """`content` on one page: in smaller margins and type where that does it, else also with as little left out as it takes. As it is when it already fits, when nothing makes it fit
     (two whole pages beat two gutted ones), or when the worker can't answer: a resume a bit long beats none."""
     if not settings.render_worker_url:
         return content
@@ -99,10 +108,14 @@ def one_page(content: dict, job: JobPosting, template: str, tex: str) -> dict:
             raise ValueError(f"No page count (worker answered {result.status_code})")
         return pages == 1
 
+    whole = content
     try:
         if fits(content):
             return content
-        order = cut_order(content, f"{job.title} {job.description}")
+        for content in tighter(whole):
+            if fits(content):
+                return content
+        order = cut_order(content, f"{job.title} {job.description}" if job else "")
         low, high, best = 1, len(order), 0
         while low <= high:
             n = (low + high) // 2
@@ -115,7 +128,7 @@ def one_page(content: dict, job: JobPosting, template: str, tex: str) -> dict:
         for cut in order[:best][:-1][::-1][:PUT_BACK]:
             if fits(without(content, fewer := [c for c in cuts if c != cut])):
                 cuts = fewer
-        return without(content, cuts) if cuts else content
+        return without(content, cuts) if cuts else whole
     except (httpx.HTTPError, ValueError) as e:
         log.warning("one_page skipped: %s", type(e).__name__ if isinstance(e, httpx.HTTPError) else e)
-        return content
+        return whole
