@@ -73,10 +73,32 @@ _PAST = [("çou", "cei"), ("cou", "quei"), ("gou", "guei"), ("ou", "ei"), ("eu",
 _VERB = re.compile(r"(^|[;.,]\s+(?:e\s+)?|\se\s)(\w+)")
 
 
+PRESENT = {"apoia": "apoio", "atua": "atuo", "automatiza": "automatizo", "constrói": "construo", "coordena": "coordeno", "cria": "crio",
+           "desenvolve": "desenvolvo", "gerencia": "gerencio", "implementa": "implemento", "lidera": "lidero", "mantém": "mantenho",
+           "organiza": "organizo", "participa": "participo", "realiza": "realizo"}
+# English drops the "I" too, so "Leads" is "Lead"; founding something happened once, however long it runs. Only words that
+# can't open a bullet as a noun ("Builds", "Designs")
+ENGLISH = {"co-founds": "co-founded", "cofounds": "cofounded", "founds": "founded", "leads": "lead", "manages": "manage", "develops": "develop",
+           "maintains": "maintain", "creates": "create", "coordinates": "coordinate", "organizes": "organize", "implements": "implement"}
+
+
+def _opening(bullet: str, verbs: dict[str, str]) -> str | None:
+    first = re.match(r"[\w-]+", bullet)
+    new = first and verbs.get(first[0].lower())
+    return (new[0].upper() + new[1:] if first[0][0].isupper() else new) + bullet[first.end():] if new else None
+
+
+def voiced(bullet: str, pt: bool) -> str:
+    """A bullet as its writer would say it, in Portuguese or, where it opens with one of a few verbs, in English."""
+    return first_person(bullet) if pt else _opening(bullet, ENGLISH) or bullet
+
+
 def first_person(bullet: str) -> str:
     """A Portuguese bullet in the past tense, as its writer would say it: "Configurou" is "Configurei". Only when it opens
     with such a verb, and not past a "que", where the verb may be something else's ("um sistema que reduziu").
-    shortcut: the present ("Desenvolve") stays, since its ending is a noun's too; add a verb list if it shows up."""
+    shortcut: of the present only the opening verbs in PRESENT, since its ending is a noun's too; add the ones that show up."""
+    if new := _opening(bullet, PRESENT):
+        return new
     def mine(word: str) -> str:
         low = word.lower()
         new = IRREGULAR.get(low) or next((low[:-len(a)] + b for a, b in _PAST if low.endswith(a) and len(low) > len(a) + 1), low)

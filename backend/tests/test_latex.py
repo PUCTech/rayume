@@ -183,6 +183,13 @@ def test_body_writes_the_sections_the_classic_template_expects():
         assert f"\\ressection{{{section}}}" in body
 
 
+def test_a_summary_has_its_heading_and_none_when_there_is_no_summary():
+    content = ResumeContent.model_validate({"profile": {"name": "Zz", "email": "zz@example.com", "summary": "Estudante."}, "entries": [], "language": "pt-BR"})
+    assert "\\ressection{Resumo}\n\\par Estudante." in build_body(content)
+    content.profile.summary = None
+    assert "ressection" not in build_body(content)
+
+
 def test_skills_are_the_resumes_groups_else_one_line_of_hard_skills_never_soft():
     content = payload_content().model_copy(update={"skills": []})
     content.entries[0].hard_skills, content.entries[0].soft_skills = ["Python", "Go"], ["Mentoring"]
@@ -289,6 +296,9 @@ def test_templates_that_know_a_section_by_its_heading_know_it_in_every_language(
     icons = (RESUMES / "overleaf" / "cv-template-2024.tex").read_text()
     for words in json.loads((RESUMES / "words.json").read_text()).values():
         for section, heading in words["headings"].items():
+            if section == "Summary":  # known to neither: it goes in the wide column, under the icon of a person
+                assert heading not in side and f"{{{heading}}}{{" not in icons
+                continue
             assert (heading in side) == (section not in ("Experience", "Projects")), heading
             assert f"{{{heading.replace(' ', '~')}}}{{" in icons
 
@@ -330,7 +340,7 @@ def test_a_section_can_have_any_name():
     lead = content["entries"][0] | {"title": "President", "section": "Leadership"}
     body = build_body(ResumeContent.model_validate(content | {"entries": [award, *content["entries"], lead, award | {"title": "Finalist", "section": "hackathons & prizes"}]}))
     heads = re.findall(r"\\ressection\{(.*)\}", body)
-    assert heads == ["Experience", "Projects", r"Hackathons \& prizes", "Leadership", "Education", "Certifications", "Technical Skills"]
+    assert heads == ["Summary", "Experience", "Projects", r"Hackathons \& prizes", "Leadership", "Education", "Certifications", "Technical Skills"]
     # an award says who gave it and when, and keeps its bullets; a role prints as a job does
     assert r"\textbf{2nd place} -- HackPUC\hfill" in body and "{August 2023}" in body and r"\textbf{Finalist}" in body
     assert re.search(r"\\ressection\{Leadership\}\n\\role\{", body)

@@ -82,6 +82,7 @@ def problems(text: str, resume: dict, language: str) -> list[str]:
             wrong.append(f"missing: {value}")
     # each section is one run of text, from its heading to the next one, wherever the template puts it
     heads = {t: said.find(flat(words[title])) for t, title in TITLES.items()}
+    heads["summary"] = said.find(flat(words["Summary"] + p["summary"]))
     heads["skills"] = said.rfind(flat(words["Technical Skills"]))
     wrong += [f"no heading: {k}" for k, at in heads.items() if at < 0]
     for kind in TITLES:
@@ -118,7 +119,7 @@ def problems(text: str, resume: dict, language: str) -> list[str]:
 def plain(resume: dict, language: str) -> list[str]:
     """The resume as lines of text, as a template with nothing wrong gives it."""
     words, p = words_for(language), resume["profile"]
-    lines = [p["name"], p["address"], p["email"], p["phone"], p["links"][0]["label"], p["summary"]]
+    lines = [p["name"], p["address"], p["email"], p["phone"], p["links"][0]["label"], words["Summary"], p["summary"]]
     for kind, title in TITLES.items():
         lines.append(words[title])
         for e in (e for e in resume["entries"] if e["type"] == kind):

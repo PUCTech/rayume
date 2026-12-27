@@ -12,6 +12,7 @@ export type Q =
   | { kind: "role" }
   | { kind: "language"; from: string }
   | { kind: "entry"; ask: Ask }
+  | { kind: "intro"; was: string }
   | { kind: "city" }
   | { kind: "missing"; from: "cv" | "nothing" }
   | { kind: "tell"; past: Past };

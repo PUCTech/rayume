@@ -17,6 +17,7 @@
   "present": "Present",
   "skills": "Skills",
   "headings": {
+   "Summary": "Summary",
    "Experience": "Experience",
    "Projects": "Projects",
    "Education": "Education",
@@ -43,6 +44,7 @@
   "present": "Atual",
   "skills": "Habilidades",
   "headings": {
+   "Summary": "Resumo",
    "Experience": "Experiência",
    "Projects": "Projetos",
    "Education": "Formação",
@@ -69,6 +71,7 @@
   "present": "Presente",
   "skills": "Competências",
   "headings": {
+   "Summary": "Resumo",
    "Experience": "Experiência",
    "Projects": "Projetos",
    "Education": "Formação",
@@ -95,6 +98,7 @@
   "present": "Actualidad",
   "skills": "Habilidades",
   "headings": {
+   "Summary": "Resumen",
    "Experience": "Experiencia",
    "Projects": "Proyectos",
    "Education": "Educación",
@@ -121,6 +125,7 @@
   "present": "Aujourd'hui",
   "skills": "Compétences",
   "headings": {
+   "Summary": "Profil",
    "Experience": "Expérience",
    "Projects": "Projets",
    "Education": "Formation",
@@ -147,6 +152,7 @@
   "present": "Heute",
   "skills": "Kenntnisse",
   "headings": {
+   "Summary": "Profil",
    "Experience": "Berufserfahrung",
    "Projects": "Projekte",
    "Education": "Ausbildung",
@@ -173,6 +179,7 @@
   "present": "Presente",
   "skills": "Competenze",
   "headings": {
+   "Summary": "Profilo",
    "Experience": "Esperienza",
    "Projects": "Progetti",
    "Education": "Formazione",
@@ -199,6 +206,7 @@
   "present": "Heden",
   "skills": "Vaardigheden",
   "headings": {
+   "Summary": "Profiel",
    "Experience": "Werkervaring",
    "Projects": "Projecten",
    "Education": "Opleiding",
@@ -225,6 +233,7 @@
   "present": "Obecnie",
   "skills": "Umiejętności",
   "headings": {
+   "Summary": "Podsumowanie",
    "Experience": "Doświadczenie",
    "Projects": "Projekty",
    "Education": "Wykształcenie",
@@ -251,6 +260,7 @@
   "present": "Günümüz",
   "skills": "Yetenekler",
   "headings": {
+   "Summary": "Özet",
    "Experience": "Deneyim",
    "Projects": "Projeler",
    "Education": "Eğitim",
@@ -277,6 +287,7 @@
   "present": "Prezent",
   "skills": "Competențe",
   "headings": {
+   "Summary": "Rezumat",
    "Experience": "Experiență",
    "Projects": "Proiecte",
    "Education": "Educație",
@@ -303,6 +314,7 @@
   "present": "Nu",
   "skills": "Färdigheter",
   "headings": {
+   "Summary": "Sammanfattning",
    "Experience": "Erfarenhet",
    "Projects": "Projekt",
    "Education": "Utbildning",
@@ -329,6 +341,7 @@
   "present": "Nu",
   "skills": "Kompetencer",
   "headings": {
+   "Summary": "Resumé",
    "Experience": "Erfaring",
    "Projects": "Projekter",
    "Education": "Uddannelse",
@@ -355,6 +368,7 @@
   "present": "Nå",
   "skills": "Ferdigheter",
   "headings": {
+   "Summary": "Sammendrag",
    "Experience": "Erfaring",
    "Projects": "Prosjekter",
    "Education": "Utdanning",
@@ -381,6 +395,7 @@
   "present": "Nykyhetki",
   "skills": "Taidot",
   "headings": {
+   "Summary": "Yhteenveto",
    "Experience": "Työkokemus",
    "Projects": "Projektit",
    "Education": "Koulutus",
@@ -407,6 +422,7 @@
   "present": "Současnost",
   "skills": "Dovednosti",
   "headings": {
+   "Summary": "Shrnutí",
    "Experience": "Pracovní Zkušenosti",
    "Projects": "Projekty",
    "Education": "Vzdělání",
@@ -433,6 +449,7 @@
   "present": "Actualitat",
   "skills": "Habilitats",
   "headings": {
+   "Summary": "Resum",
    "Experience": "Experiència",
    "Projects": "Projectes",
    "Education": "Formació",
@@ -459,6 +476,7 @@
   "present": "Sekarang",
   "skills": "Keahlian",
   "headings": {
+   "Summary": "Ringkasan",
    "Experience": "Pengalaman",
    "Projects": "Proyek",
    "Education": "Pendidikan",
@@ -485,6 +503,7 @@
   "present": "Jelenleg",
   "skills": "Készségek",
   "headings": {
+   "Summary": "Összefoglaló",
    "Experience": "Szakmai Tapasztalat",
    "Projects": "Projektek",
    "Education": "Tanulmányok",
@@ -511,6 +530,7 @@
   "present": "Danas",
   "skills": "Vještine",
   "headings": {
+   "Summary": "Sažetak",
    "Experience": "Radno Iskustvo",
    "Projects": "Projekti",
    "Education": "Obrazovanje",

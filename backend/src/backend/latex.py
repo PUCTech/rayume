@@ -254,7 +254,7 @@ def build_body(content: ResumeContent) -> str:
     words = words_for(content.language)
     lines = [f"\\resheader{{{tex_text(profile.name)}}}{{{_contact(content)}}}"]
     if profile.summary:
-        lines.append(f"\\par {tex_text(profile.summary)}")
+        lines += [f"\\ressection{{{words['Summary']}}}", f"\\par {tex_text(profile.summary)}"]
     for title, entries, write in grouped(content):
         lines.append(f"\\ressection{{{tex_text(title)}}}")
         lines.extend(f"{write(e, content.language)}\n\\vspace{{3pt}}" for e in under_one(entries))

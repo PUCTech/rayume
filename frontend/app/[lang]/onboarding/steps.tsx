@@ -59,6 +59,10 @@ const text = copy({
     number: (n: string) => `How many people used your work in ${n}?`,
     numberHint: "A rough size is fine.",
     numberMore: "Or another number: time saved, a grade, downloads",
+    intro: "Your CV opens with an introduction. Should your resumes too?",
+    introHint: "It goes under the heading Summary, rewritten for each job. It takes the space of about two lines of experience.",
+    introKeep: "Open with a summary",
+    introDrop: "Leave it out",
     city: "Which city are you in?",
     cityHint: "Recruiters filter by it.",
     cityExample: "São Paulo, Brazil",
@@ -112,6 +116,10 @@ const text = copy({
     number: (n: string) => `${n}: quantas pessoas usaram o seu trabalho?`,
     numberHint: "Pode ser aproximado.",
     numberMore: "Ou outro número: tempo economizado, uma nota, downloads",
+    intro: "Seu CV abre com uma apresentação. Seus currículos também devem abrir?",
+    introHint: "Ela fica na seção Resumo, reescrita para cada vaga. Ocupa o espaço de umas duas linhas de experiência.",
+    introKeep: "Abrir com um resumo",
+    introDrop: "Deixar de fora",
     city: "Em que cidade você está?",
     cityHint: "Recrutadores filtram por ela.",
     cityExample: "São Paulo, Brasil",
@@ -123,7 +131,8 @@ const text = copy({
 });
 
 export type Dates = { start: string; end: string | null };
-export type Answer = { picks: string[]; words: string; dates?: Dates };
+// drop: the introduction stays off the resumes
+export type Answer = { picks: string[]; words: string; dates?: Dates; drop?: boolean };
 export const noAnswer: Answer = { picks: [], words: "" };
 
 const tap =
@@ -478,6 +487,13 @@ export function Question({ q, saved, stage, onAnswer, onBack, aside }: { q: Q; s
     return (
       <Frame title={t.language(inLang(q.from, lang))} aside={aside}>
         <Taps rows label={t.language(inLang(q.from, lang))} options={[t.translate(inLang(lang, lang)), t.keep(inLang(q.from, lang))]} picked={a.picks} onPick={(o) => pickOne([o])} />
+      </Frame>
+    );
+  if (q.kind === "intro")
+    return (
+      <Frame {...frame} title={t.intro} hint={t.introHint}>
+        <blockquote className="mb-5 border-l-2 border-ink/15 pl-4 text-[15px] leading-relaxed text-ink/70 [overflow-wrap:anywhere]">{q.was}</blockquote>
+        <Taps rows label={t.intro} options={[t.introKeep, t.introDrop]} picked={a.picks} onPick={(o) => pickOne([o], { drop: o === t.introDrop })} />
       </Frame>
     );
   if (q.kind === "city")

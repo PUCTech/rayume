@@ -82,10 +82,18 @@ describe("fold", () => {
     expect(profile.phone).toBe(base.profile.phone);
   });
 
+  it("reads an edited summary, and an emptied one takes its heading along", () => {
+    const [about] = fields().find((s) => s.title === "Summary")!.groups[0].fields;
+    expect(read({ ...doc0, runs: { [about.key]: "I build APIs." } }).content.profile.summary).toBe("I build APIs.");
+    const gone: Doc = { ...doc0, runs: { [about.key]: "" } };
+    expect(read(gone).content.profile.summary).toBeNull();
+    expect(withDoc(body, gone, [])).not.toContain("Summary");
+  });
+
   it("leaves out the titles of empty sections when asked, as a template's preview does", () => {
     const only: ResumeContent = { ...base, entries: base.entries.filter((e) => e.type === "education").map((e) => ({ ...e, hard_skills: [] })) };
     const titles = (b: string) => [...b.matchAll(/ressection\{(.+?)\}/g)].map((m) => m[1]);
-    expect(titles(buildBody(only, false))).toEqual(["Education"]);
+    expect(titles(buildBody(only, false))).toEqual(["Summary", "Education"]);
     expect(titles(buildBody(only))).toContain("Projects");
   });
 
@@ -213,7 +221,7 @@ describe("form labels", () => {
     const lead = { ...base.entries[0], title: "President", organization: "PUC Tech", bullets: ["Ran the weekly meetups"], hard_skills: [], section: "Leadership" };
     const own: ResumeContent = { ...base, language: "pt-BR", entries: [...base.entries, award, lead, { ...award, title: "Finalist", bullets: [] }] };
     const tex = buildBody(own);
-    expect([...tex.matchAll(/ressection\{(.*)\}/g)].map((m) => m[1])).toEqual(["Experience", "Projects", "Hackathons \\& prizes", "Leadership", "Education", "Certifications", "Technical Skills"]);
+    expect([...tex.matchAll(/ressection\{(.*)\}/g)].map((m) => m[1])).toEqual(["Summary", "Experience", "Projects", "Hackathons \\& prizes", "Leadership", "Education", "Certifications", "Technical Skills"]);
     const doc = startDoc(own);
     const again = (d: Doc) => fold(own, tex, d);
     expect(again(doc).keys).toEqual(["e0", "e1", "e2", "e5", "e7", "e6", "e3", "e4"]);

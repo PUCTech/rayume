@@ -93,7 +93,36 @@ def test_past_four_jobs_the_weakest_go_and_the_best_keep_two_lines(worker):
                                                                    "Python bot", "Python ETL", "PostgreSQL dump", "Taught chess"]
 
 
+def test_past_four_jobs_the_two_newest_stay(worker):
+    jobs = content(*[("professional", b) for b in (["Sold shoes"], ["Python CLI"], ["Ran events"], ["PostgreSQL dump"], ["Python bot"])])
+    for e, (start, end) in zip(jobs["entries"], [("2025-12", "2026-03"), ("2024", "2025"), ("2025-04", None), ("2023", "2024"), ("2022", "2023")]):
+        e |= {"start": start, "end": end}
+    worker.room = 4
+    kept = bullets(one_page.one_page(jobs, JOB, "classic", ""))
+    assert len(kept) == 4 and {"Ran events", "Sold shoes"} <= set(kept)
+
+
 def test_four_jobs_or_fewer_all_stay(worker):
     jobs = content(*[("professional", ["Python API", "Ran events"])] * 4, ("project", ["Python CLI"]), ("project", ["Python bot"]))
     worker.room = 6
     assert len(one_page.one_page(jobs, JOB, "classic", "")["entries"]) == 6
+
+
+def test_a_line_with_tools_outlasts_one_with_common_words(worker):
+    app = content(("project", ["Led an app that helps students with python classes", "Built the backend with FastAPI and JWT", "Set up Docker"]),
+                  ("education", ["Represent a class", "Took part in a contest"]))
+    app["entries"][0]["hard_skills"] = ["FastAPI", "JWT", "Docker"]
+    worker.room = 4
+    assert "Built the backend with FastAPI and JWT" in bullets(one_page.one_page(app, JOB, "classic", ""))
+    worker.room = 3
+    kept = bullets(one_page.one_page(app, JOB, "classic", ""))
+    assert "Built the backend with FastAPI and JWT" in kept and "Set up Docker" in kept
+
+
+def test_what_still_fits_is_put_back(worker, monkeypatch):
+    # the page takes 5 lines and the long one is 4: a long line's cut leaves room for a short one cut before it
+    long = "Ran an event with everybody in it"
+    monkeypatch.setattr(one_page, "compile_pdf", lambda *, body, **_: CompileResult(200, pdf=pdf(1 if body.count("\\item") + 3 * body.count(long) <= 5 else 2)))
+    c = content(("professional", ["Python API", "PostgreSQL schema", "Wrote", long]))
+    c["entries"][0]["bullets"] = ["Python API", "PostgreSQL schema", long, "Wrote"]
+    assert bullets(one_page.one_page(c, JOB, "classic", "")) == ["Python API", "PostgreSQL schema", "Wrote"]

@@ -468,8 +468,8 @@ export function withDoc(body: string, doc: Doc, bullets: { id: string; text: str
     const at = lines.findIndex((l) => l.id === a.after);
     if (at >= 0) lines.splice(at + 1, 0, { id: a.id, line: a.text ? `\\item ${toTex(a.text)}` : null });
   }
-  // an entry whose bullets are all deleted loses its list too: LaTeX won't set an empty one
-  return lines.flatMap((l) => (l.line === null ? [] : [l.line])).join("\n").replace(/\\begin\{itemize\}\n\\end\{itemize\}\n?/g, "");
+  // an entry whose bullets are all deleted loses its list too: LaTeX won't set an empty one. A summary with no text, its heading
+  return lines.flatMap((l) => (l.line === null ? [] : [l.line])).join("\n").replace(/\\begin\{itemize\}\n\\end\{itemize\}\n?/g, "").replace(/^\\ressection\{Summary\}\n\\par *(\n|$)/m, "");
 }
 
 // The template with its body written in, so Code shows the whole resume and compiles on its own.
