@@ -5,9 +5,9 @@ import { ApiError, api, say } from "@/lib/api";
 import { uploadPicture, type Link, type User } from "@/lib/auth";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { SettingsHeader } from "../frame";
+import { group, SettingsHeader, SwitchRow } from "../frame";
 import { isWebUrl, sameLink, shown, siteOf, withScheme, type Site } from "./links";
-import { BehanceLogo, Camera, DribbbleLogo, GitlabLogo, Globe, LinkSimple, MediumLogo, Plus, Trash, WarningCircle, XLogo, YoutubeLogo } from "@/components/icons";
+import { BehanceLogo, Camera, DribbbleLogo, FileText, GitlabLogo, Globe, LinkSimple, MediumLogo, Plus, Trash, WarningCircle, XLogo, YoutubeLogo } from "@/components/icons";
 import { UserPhoto } from "../../user-photo";
 import { toast } from "../../toast";
 import { FieldError, GitHub, LinkedIn, input } from "../../(auth)/form";
@@ -43,7 +43,9 @@ const text = copy({
     profession: "What you do",
     professionHint: "Like Backend Developer or CS student",
     summary: "About you",
-    summaryHint: "Two or three lines on what you do and what you want next. New resumes open with it; leave it empty and they go without one.",
+    summaryHint: "Two or three lines on what you do and what you want next.",
+    open: "Open new resumes with a summary",
+    openHint: "Written from the text above and rewritten for each job. Off, your text stays here and resumes go without it.",
     skills: "Other skills and languages",
     skillsHint: "What you know that none of your experience shows, separated by commas. Resumes list the ones a job asks for.",
     skillsLong: (n: number, each: number) => `Up to ${n} skills, ${each} characters each.`,
@@ -92,7 +94,9 @@ const text = copy({
     profession: "O que você faz",
     professionHint: "Como Backend Engineer ou estudante de Computação",
     summary: "Sobre você",
-    summaryHint: "Duas ou três linhas sobre o que você faz e o que quer agora. Os currículos novos abrem com elas; deixe vazio e eles saem sem resumo.",
+    summaryHint: "Duas ou três linhas sobre o que você faz e o que quer agora.",
+    open: "Abrir currículos novos com um resumo",
+    openHint: "Escrito a partir do texto acima e refeito para cada vaga. Desligado, seu texto fica aqui e os currículos saem sem ele.",
     skills: "Outras habilidades e idiomas",
     skillsHint: "O que você sabe e nenhuma experiência sua mostra, separado por vírgulas. Os currículos listam o que a vaga pede.",
     skillsLong: (n: number, each: number) => `Até ${n} habilidades, com ${each} caracteres cada.`,
@@ -160,7 +164,7 @@ export function Profile() {
         {me ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-10 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
             <Photo me={me} />
-            <Form me={asForm(me)} />
+            <Form me={asForm(me)} opens={me.preferences?.summary !== false} />
           </div>
         ) : (
           <ProfileSkeleton />
@@ -170,7 +174,7 @@ export function Profile() {
   );
 }
 
-function Form({ me }: { me: Me }) {
+function Form({ me, opens }: { me: Me; opens: boolean }) {
   const lang = useLang();
   const t = text[lang];
   const [v, setV] = useState(me);
@@ -233,6 +237,16 @@ function Form({ me }: { me: Me }) {
       })
       .finally(() => setBusy(false));
   };
+  // saved at once, like the switches on the other settings pages
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const openWith = (summary: boolean) => {
+    if (picked !== null) return;
+    setPicked(summary);
+    updateMe({ preferences: { summary } })
+      .then(() => toast(t.saved, { ms: 5000 }))
+      .catch((e) => toast(say(e), { tone: "error" }))
+      .finally(() => setPicked(null));
+  };
   const dirty = !!draft.trim() || JSON.stringify(v) !== JSON.stringify(base);
   const field = (k: TextField, label: string, extra: { hint?: string; type?: string; autoComplete?: string; disabled?: boolean; wide?: boolean } = {}) => (
     <label className={`block text-sm font-medium ${extra.wide ? "sm:col-span-2" : ""}`}>
@@ -287,6 +301,9 @@ function Form({ me }: { me: Me }) {
         {field("username", t.username, { autoComplete: "username", hint: t.usernameHint })}
         {field("profession", t.profession, { autoComplete: "organization-title", hint: t.professionHint, wide: true })}
         {area("summary", t.summary, t.summaryHint, "min-h-24")}
+        <div className={`${group} sm:col-span-2`}>
+          <SwitchRow id="summary" Icon={FileText} title={t.open} hint={t.openHint} on={picked ?? opens} onChange={openWith} />
+        </div>
         {area("skills", t.skills, t.skillsHint, "min-h-12")}
       </section>
       <section className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-5 border-t border-ink/10 pt-8 sm:grid-cols-2">

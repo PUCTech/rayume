@@ -793,6 +793,8 @@ class Preferences(BaseModel):
     # the extension's "Tailor with Rayume" pill on job sites, and Rayume in the browser's side panel instead of a popup
     page_button: bool = True
     side_panel: bool = False
+    # new resumes open with a summary, when the profile has one; off keeps the text and leaves it out
+    summary: bool = True
     # starting a new job search: jobs saved up to this moment (the created_at of the newest one then), and the resumes
     # tailored to them, are "past" on the site. Null: everything is current
     past_jobs_until: AwareDatetime | None = None
@@ -804,7 +806,7 @@ class Preferences(BaseModel):
     # when they last opened the bell: what came up after it is new
     bell_seen_at: AwareDatetime | None = None
 
-    @field_validator("template", "tailor_action", "page_button", "side_panel", "reminder_emails", mode="before")
+    @field_validator("template", "tailor_action", "page_button", "side_panel", "summary", "reminder_emails", mode="before")
     @classmethod
     def reject_explicit_null(cls, value: object) -> object:
         if value is None:

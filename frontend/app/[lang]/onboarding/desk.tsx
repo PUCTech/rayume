@@ -287,7 +287,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       if (words) work(async () => void (await updateMe({ target_role: words.slice(0, 100) })));
     } else if (q.kind === "intro") {
       work(async () => {
-        await updateMe({ summary: a.drop ? null : q.was });
+        await updateMe({ preferences: { summary: !a.drop } });
         await reload();
       });
     } else if (q.kind === "city") {

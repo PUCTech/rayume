@@ -107,13 +107,13 @@ test("a CV that opens with an introduction gets asked whether resumes should", a
   const saved = () => page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH");
   let sent = saved();
   await page.getByRole("radio", { name: "Leave it out" }).click();
-  expect((await (await sent).json()).summary).toBeNull();
-  // a change of mind puts their own words back
+  expect((await (await sent).json()).preferences.summary).toBe(false);
   await page.getByRole("button", { name: "Back" }).click();
   await h(page, ask);
   sent = saved();
   await page.getByRole("radio", { name: "Open with a summary" }).click();
-  expect((await (await sent).json()).summary).toBe("Student who builds web apps.");
+  const me = await (await sent).json();
+  expect([me.preferences.summary, me.summary]).toEqual([true, "Student who builds web apps."]);
 });
 
 test("someone with no CV gets a resume from what they tap and tell", async ({ page }) => {
