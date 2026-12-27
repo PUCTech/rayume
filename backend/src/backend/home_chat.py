@@ -16,6 +16,7 @@ from .experience_refine import remove_new_contacts
 from .languages import VOICE, typed_in
 from .models import CalendarEvent, ChatRole, Experience, JobPosting, Resume, User
 from .schemas import ChatDraft, ChatJob, ChatSource, ChatStep, ChatTurn
+from .resume_tailor import MARKUP
 from .translate import NAMES, has, numbers
 
 INSTRUCTION = (
@@ -124,7 +125,7 @@ def context(user: User, experiences: list[Experience], jobs: list[JobPosting], r
     person = _filled(first_name=user.name.split()[0] if user.name.split() else None, profession=user.profession, career_stage=user.career_stage,
                      wants=user.target_role, summary=user.summary, skills=user.skills)
     listed = [{"id": e.public_id, "type": e.type.value, **_filled(**{k: e.data.get(k) for k in (
-        "title", "organization", "section", "start", "end", "bullets", "hard_skills")})} for e in experiences]
+        "title", "organization", "section", "start", "end", "hard_skills")}, bullets=[MARKUP.sub("", b) for b in e.data.get("bullets", [])])} for e in experiences]
     low = said.lower()
     # the last one named is the one being talked about
     named = max((j for j in jobs if has(said, j.company)), key=lambda j: low.rfind(j.company.lower()), default=None)
@@ -197,8 +198,8 @@ def answer(message: str, topic: str | None, language: str, about: str, experienc
             return out, usage, set()
         if d.experience_id not in own:
             d.experience_id = None
-        if d.replaces not in own.get(d.experience_id, {}).get("bullets", []):
-            d.replaces = None
+        # the line as it's saved, which may have bold the model wasn't shown
+        d.replaces = next((b for b in own.get(d.experience_id, {}).get("bullets", []) if MARKUP.sub("", b) == d.replaces), None)
         return out, usage, numbers(d.bullet).keys() - numbers(f"{words}\n{read}\n{out.seen or ''}\n{d.replaces or ''}").keys()
 
     out, usage, invented = ask(turns, last)

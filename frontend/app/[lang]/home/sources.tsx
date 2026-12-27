@@ -6,7 +6,7 @@ import { Check, CircleNotch, FileText, Globe, MagnifyingGlass, Picture, X } from
 import { ToolGroupContent, ToolGroupRoot, ToolGroupTrigger } from "@/components/assistant-ui/elements/tool-group.aui";
 import { ApiError } from "@/lib/auth";
 import { api } from "@/lib/api";
-import { readGitHub, type GitHubRead } from "@/lib/experiences";
+import { plain, readGitHub, type GitHubRead } from "@/lib/experiences";
 import { GitHub } from "../(auth)/form";
 import { useLang } from "../lang";
 import { gitHubOf, isLinkedIn, linkStyle, shortName } from "./links";
@@ -22,7 +22,7 @@ export const sourceOf = (url: string): Source => ({ kind: gitHubOf(url) ? "githu
 const listed = (label: string, names: string[]) => (names.length ? `${label}: ${names.join(", ")}` : "");
 const summary = (g: GitHubRead) =>
   [
-    g.proposals.map((p) => `${p.data.title} (${p.data.hard_skills.join(", ")}): ${p.data.bullets.join(" ")}`).join("\n"),
+    g.proposals.map((p) => `${p.data.title} (${p.data.hard_skills.join(", ")}): ${plain(p.data.bullets.join(" "))}`).join("\n"),
     listed("Already on their resume", g.known),
     listed("Left out as exercises, notes or templates", g.skipped),
     listed("Too little written in the README and commits to say anything", g.bare),

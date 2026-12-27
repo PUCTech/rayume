@@ -8,7 +8,6 @@ what they lack, it had a student claim to be studying Docker.
 """
 
 import json
-import re
 from datetime import datetime, timezone
 from html import escape
 
@@ -17,7 +16,7 @@ from pydantic import BaseModel, Field
 from . import ai
 from .languages import language_of, supported
 from .models import Experience, JobPosting, User
-from .resume_tailor import grounded
+from .resume_tailor import MARKUP, grounded
 
 INSTRUCTION = (
     "Prepare a candidate for a job interview. Write in {language}, plainly, to the candidate as 'you' (in Portuguese, 'você'). "
@@ -35,7 +34,6 @@ INSTRUCTION = (
 )
 LANGUAGE = {"en": "English", "pt-BR": "Brazilian Portuguese"}
 MAX_LINES, MAX_GAPS = 80, 6
-MARKUP = re.compile(r"</?[biu]>")
 
 
 class Asked(BaseModel):

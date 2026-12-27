@@ -5,7 +5,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/site";
 import { useParams } from "next/navigation";
 import { ApiError, renderPdf, say, type Resume } from "@/lib/api";
-import { askChange, chatLog, listVersions, restoreVersion, getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, translateResume, useResumes, type ChatLog, type Master } from "../store";
+import { askChange, chatLog, listVersions, restoreVersion, getResume, loadedMe, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, translateResume, useResumes, type ChatLog, type Master } from "../store";
 import { Editor } from "../editor";
 import { EditorSkeleton } from "./skeleton";
 import { master as masterCard } from "../data";
@@ -31,11 +31,12 @@ export function Missing({ text }: { text?: string }) {
 }
 
 // a resume with its template's LaTeX: the page has the hand-set ones', an Overleaf import's comes from the API
-async function withSource(resume: Resume, tex: Record<string, string>) {
-  const template = tex[resume.template] ?? (await source(resume.template));
+async function sourceOf(slug: string, tex: Record<string, string>) {
+  const template = tex[slug] ?? (await source(slug));
   if (!template) throw new ApiError(502, "preview_failed");
-  return { resume, template };
+  return template;
 }
+const withSource = async (resume: Resume, tex: Record<string, string>) => ({ resume, template: await sourceOf(resume.template, tex) });
 
 // The resume in the URL, loaded from the API, in the editor: a resume's current version (each save a new
 // version), or the Master Resume (your profile and experiences, each save written back to them).
@@ -50,7 +51,7 @@ export function Open({ tex }: { tex: Record<string, string> }) {
     let gone = false;
     const done = (v: typeof loaded) => !gone && setLoaded(v);
     if (id !== masterCard.id) chatLog(id).then((l) => !gone && setLog(l), () => !gone && setLog([]));
-    (id === masterCard.id ? loadMaster().then((master) => done({ master })) : getResume(id).then((r) => withSource(r, tex)).then(done)).catch((e) =>
+    (id === masterCard.id ? loadMaster().then(async (master) => done({ master, template: await sourceOf(loadedMe()!.preferences.template, tex) })) : getResume(id).then((r) => withSource(r, tex)).then(done)).catch((e) =>
       done({ error: e instanceof ApiError && e.status === 404 ? notHere[lang] : say(e) }),
     );
     return () => {
@@ -59,7 +60,7 @@ export function Open({ tex }: { tex: Record<string, string> }) {
   }, [id, lang, tex]);
   if (!loaded) return <EditorSkeleton />;
   if (loaded.error) return <Missing text={loaded.error} />;
-  if (loaded.master) return <MasterEditor m={loaded.master} tex={tex} />;
+  if (loaded.master) return <MasterEditor m={loaded.master} template={loaded.template!} />;
   const r = loaded.resume!;
   // the card from the list, so a rename shows; until the list loads, the resume's own
   const card = list?.find((x) => x.id === r.public_id) ?? { id: r.public_id, title: r.title, template: r.template, job: r.job_posting_id ?? undefined, updated: r.updated_at, version: r.version };
@@ -119,7 +120,7 @@ function ResumeEditor({
   );
 }
 
-function MasterEditor({ m, tex }: { m: Master; tex: Record<string, string> }) {
+function MasterEditor({ m, template }: { m: Master; template: string }) {
   const [synced] = useState(() => syncedOf(m));
-  return <Editor r={masterCard} base={m.content} template={tex[masterCard.template]} save={(f) => saveMaster(synced, f)} />;
+  return <Editor r={{ ...masterCard, template: loadedMe()?.preferences.template ?? masterCard.template }} base={m.content} template={template} save={(f) => saveMaster(synced, f)} />;
 }

@@ -1,7 +1,8 @@
 import type { Link } from "@/lib/auth";
-import type { ExperienceType, ResumeContent, ResumeEntry } from "@/lib/api";
+import type { ExperienceType, ResumeContent, ResumeEntry, SkillGroup } from "@/lib/api";
 import type { Entry } from "../app/data";
 import { dates, esc, fromTex, linkKey, month as monthOf, outline, projectBullets, tidy, toTex, undates, wordsFor, monthLists, type Doc, type Field, type Group, type ResumeLang } from "./tex";
+import { says } from "../../../lib/utils";
 
 // A resume as the API keeps it (ResumeContent) and as the editor works on it. The editor's machinery (tex.ts)
 // lays edits over a fixed LaTeX body; here that body is written from the content (the same lines the backend's
@@ -57,6 +58,22 @@ const hardSkills = (c: ResumeContent) => [...new Set(c.entries.flatMap((e) => e.
 // hard skills. Soft skills are never listed: a resume shows them in its bullets.
 const skillGroups = (c: ResumeContent): [string, string[]][] =>
   c.skills?.length ? c.skills.map((g) => [g.label, g.items]) : hardSkills(c).length ? [[wordsFor(c.language ?? "en").skills, hardSkills(c)]] : [];
+
+// The Master's Technical Skills lines: the groups their CV had, less what they no longer know, and on a line of
+// its own what the page says nowhere else (a project prints its stack). No groups (undefined): every entry's, as skillGroups does.
+export function masterSkills(groups: SkillGroup[], entries: ResumeEntry[], skills: string[], lang: ResumeLang): SkillGroup[] | undefined {
+  const known = [...entries.flatMap((e) => e.hard_skills), ...skills];
+  const lines = groups.map((g) => ({ ...g, items: g.items.filter((s) => known.includes(s)) })).filter((g) => g.items.length);
+  if (!lines.length) return undefined;
+  const printed = [...lines.flatMap((g) => g.items), ...entries.flatMap((e) => (e.type === "project" ? e.hard_skills : []))].join("\n");
+  const rest = [...new Set(known)].filter((s) => !says(printed, s));
+  if (!rest.length) return lines;
+  const label = wordsFor(lang).skills;
+  const last = lines.find((g) => g.label === label) ?? (lines.length === 8 ? lines[7] : undefined);
+  if (last) last.items = [...last.items, ...rest].slice(0, 20);
+  else lines.push({ label, items: rest.slice(0, 20) });
+  return lines;
+}
 
 const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((x) => `\\item ${t(x)}`), "\\end{itemize}"] : [""]);
 // the dates at the line's right edge; when the line has no room left for them, whole on a line of their own

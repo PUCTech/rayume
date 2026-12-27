@@ -17,7 +17,8 @@
 | Tailoring quality | Judged on real CVs, never on the landing page's demo | Proposed |
 | Truth | A bullet may say what the experience clearly implies (Supabase, so PostgreSQL), marked in the diff. Never an invented number, tool or job. The test: could the user defend it in an interview? | Raul agreed |
 | Changes | Always explicit. After tailoring, show only what changed, like GitHub, easy to scan, with undo per change | Raul |
-| Length | One page for juniors, enforced by the product | Raul said one page; enforcing it is proposed |
+| Length | One page for anyone not experienced and for any internship, from the first resume on: smaller margins and type first, then a tailored resume leaves lines out. The Master Resume is never cut | Raul |
+| Resumes | One Master Resume, with a fixed name. Every other resume is made from it | Raul |
 | Order | Newest first, always. For an internship, Education opens the resume | Raul |
 | Rewriting | A line is rewritten only when the job gives a reason, and a second AI call must find it honest and better. Otherwise the user's own words stay | Raul |
 | Voice | Portuguese resumes are in the first person: Configurei, never Configurou | Raul |

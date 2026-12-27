@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from backend import ai, ai_calls, experience_refine
 from backend.config import settings
 from backend.models import Experience, ExperienceType, Log
+from backend.resume_tailor import unbold
 from conftest import calls
 from test_renders import auth, client, db, make_user
 
@@ -20,6 +21,7 @@ DATA = {
     "hard_skills": ["Python"], "soft_skills": [],
     "section": None, "url": None, "code": None,
 }
+SAVED = dict(DATA, bullets=["Cut payments API latency by <b>50%</b>"])  # the number stands out
 
 
 @pytest.fixture
@@ -59,7 +61,7 @@ def test_create_structures_raw_text_and_appends(client, db, generate, alice):
     assert res.status_code == 201
     body = res.json()
     assert body == {
-        "public_id": body["public_id"], "type": "professional", "raw_text": RAW, "data": DATA,
+        "public_id": body["public_id"], "type": "professional", "raw_text": RAW, "data": SAVED,
         "position": 5, "created_at": body["created_at"], "updated_at": body["updated_at"],
     }
     assert len(body["public_id"]) == 12
@@ -128,7 +130,7 @@ def test_create_repairs_output_past_a_cap_or_pattern(client, generate, alice, ou
     generate.return_value.text = json.dumps(output)
     res = client.post(PATH, json={"type": "professional", "raw_text": RAW}, headers=auth(alice))
     assert res.status_code == 201
-    assert res.json()["data"] == dict(output, **repaired)
+    assert res.json()["data"] == dict(output, bullets=SAVED["bullets"] if output["bullets"] == DATA["bullets"] else output["bullets"]) | repaired
 
 
 @pytest.mark.parametrize("output", [None, "", "null", "not json", json.dumps(dict(DATA, title=""))])
@@ -167,7 +169,7 @@ def test_strips_contacts_the_user_did_not_type(client, db, generate, alice):
     res = client.post(PATH, json={"type": "professional", "raw_text": RAW}, headers=auth(alice))
     assert res.status_code == 201
     data = res.json()["data"]
-    assert data["bullets"] == ["Cut latency by 50%, see", "Contact me@acme.dev", "Call", "Or , ,"]
+    assert data["bullets"] == ["Cut latency by <b>50%</b>, see", "Contact me@acme.dev", "Call", "Or , ,"]
     assert data["hard_skills"] == ["Python"]
     assert calls(db, alice)[0].contacts_removed is True
 
@@ -182,6 +184,8 @@ def test_keeps_ordinary_text_the_model_reworded(client, db, generate, alice):
     res = client.post(PATH, json={"type": "professional", "raw_text": raw}, headers=auth(alice))
     assert res.status_code == 201
     data = res.json()["data"]
+    assert data["bullets"] == ["Construí a API em <b>Node.js/Express</b> de 2019-2023", "Levantei <b>R$ 1.500.000</b> com 12.345.678 usuários"]
+    data["bullets"] = [unbold(b) for b in data["bullets"]]
     assert {k: data[k] for k in ("title", "bullets", "hard_skills")} == \
         {k: reworded[k] for k in ("title", "bullets", "hard_skills")}
     assert calls(db, alice)[0].contacts_removed is False
@@ -278,7 +282,7 @@ def test_patch_someone_elses_is_404(client, db, alice):
 def test_refine_replaces_data_from_current_raw_text(client, db, generate, alice):
     experience = make_experience(db, alice)
     res = client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice))
-    assert res.status_code == 200 and res.json()["data"] == DATA
+    assert res.status_code == 200 and res.json()["data"] == SAVED
     assert "raw</experience>" in generate.call_args.kwargs["contents"]
     assert calls(db, alice)[0].entity_id == experience.id
     assert logs(db, alice, "experience.updated")[0].data == {"fields": ["data"]}
@@ -289,7 +293,7 @@ def test_refine_keeps_the_section_the_user_named(client, db, generate, alice):
     experience.data = experience.data | {"section": "Hackathons"}
     db.flush()
     res = client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice))
-    assert res.json()["data"] == DATA | {"section": "Hackathons"}
+    assert res.json()["data"] == SAVED | {"section": "Hackathons"}
 
 
 def test_refine_failure_keeps_data(client, db, generate, alice):

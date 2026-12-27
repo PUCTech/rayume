@@ -4,7 +4,7 @@ import { createContext, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
 import { CaretDown, Check, CheckCircle, CircleNotch, FileText, X } from "@/components/icons";
-import { createExperience } from "@/lib/experiences";
+import { createExperience, plain } from "@/lib/experiences";
 import { say, type ChatDraft, type ChatStep, type Experience } from "@/lib/api";
 import type { Posting } from "../app/data";
 import { sayWhen } from "../calendar/parts";
@@ -152,7 +152,7 @@ export function Draft({ id, card }: { id: string; card: Extract<Card, { kind: "d
       {(before || (done && draft.replaces)) && (
         <p className="mb-2 text-[14px] leading-relaxed text-ink/65">
           <span className="sr-only">{t.now} </span>
-          <del>{draft.replaces}</del>
+          <del>{plain(draft.replaces!)}</del>
         </p>
       )}
       {editing ? (

@@ -10,6 +10,7 @@ from html import escape
 
 from . import ai
 from .models import Experience, User
+from .resume_tailor import MARKUP
 
 LEVELS = [
     "No fit: a different field, or the candidate lacks the role's core requirements",
@@ -45,7 +46,7 @@ def resume_text(user: User, experiences: list[Experience]) -> str:
         d = e.data
         when = f"{d.get('start') or '?'} to {d.get('end') or 'present'}"
         lines.append(f"{e.type.value.upper()}: {d['title']}, {d.get('organization') or ''} ({when})\n"
-                     + "\n".join(f"- {b}" for b in d.get("bullets", []))
+                     + MARKUP.sub("", "\n".join(f"- {b}" for b in d.get("bullets", [])))
                      + (f"\nSkills: {', '.join(d['hard_skills'])}" if d.get("hard_skills") else ""))
     if user.skills:
         lines.append(f"OTHER SKILLS AND LANGUAGES: {', '.join(user.skills)}")

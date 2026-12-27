@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard, open } from "./helpers";
+import { makeResume, onboard, open } from "./helpers";
 
 // One Master Resume, its words in English and Portuguese (docs/backend/api.md). The fake AI knows
 // the fake CV's texts in both.
@@ -51,6 +51,7 @@ test("your experience in Portuguese: translated once, and a correction stays", a
 
 test("a resume switches language from its menu, as a new version", async ({ page }) => {
   await onboard(page);
+  await makeResume(page);
   await open(page, "/resumes");
   await page.getByRole("link", { name: "Open My resume" }).click();
   await page.getByRole("button", { name: "More" }).click();
@@ -63,7 +64,7 @@ test("a resume switches language from its menu, as a new version", async ({ page
   const { version, content } = await (await saved).json();
   expect(version).toBe(2);
   expect(content.language).toBe("pt-BR");
-  expect(content.entries[0].bullets).toEqual(["Entreguei um painel em React usado por 40 pessoas"]);
+  expect(content.entries[0].bullets).toEqual(["Entreguei um painel em <b>React</b> usado por <b>40 pessoas</b>"]);
   await page.getByRole("button", { name: "More" }).click();
   await expect(pick).toHaveText("Português");
   await expect(page.getByText("v2")).toBeVisible();

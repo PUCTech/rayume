@@ -8,6 +8,7 @@ export const starts = ["course", "job", ...pasts] as const;
 export type Past = (typeof starts)[number];
 
 export type Q =
+  | { kind: "links" }
   | { kind: "stage" }
   | { kind: "role" }
   | { kind: "language"; from: string }

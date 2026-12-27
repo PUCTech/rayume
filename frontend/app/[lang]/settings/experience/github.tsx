@@ -59,7 +59,7 @@ const text = copy({
 
 // The projects on someone's GitHub, written as entries and shown as additions, like a tailoring's changes. Nothing is
 // saved until "Add", which sends the checked ones as they are.
-export function GitHubImport({ open, username, onClose, onAdded }: { open: boolean; username: string; onClose: () => void; onAdded: () => void }) {
+export function GitHubImport({ open, username, onClose, onAdded }: { open: boolean; username: string; onClose: () => void; onAdded: (username: string) => void }) {
   const t = text[useLang()];
   const id = useId();
   const [stage, setStage] = useState<"ask" | "reading" | "pick" | "adding">("ask");
@@ -70,7 +70,7 @@ export function GitHubImport({ open, username, onClose, onAdded }: { open: boole
   const run = useRef(0);
   const reset = () => {
     run.current++; // an answer still on its way is for nobody
-    if (saved.current) onAdded();
+    if (saved.current) onAdded(found?.username ?? username);
     saved.current = 0;
     setStage("ask");
     setFound(undefined);

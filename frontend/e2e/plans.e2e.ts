@@ -55,9 +55,9 @@ test.describe("on sale", () => {
 
   test("Free runs out, Plus is bought, and the count goes on from there", async ({ page }) => {
     test.setTimeout(120_000);
-    await onboard(page); // one resume
+    await onboard(page);
 
-    await tailor(page, 7);
+    await tailor(page, 8);
     await open(page, "/resumes/new?choose");
     await expect(page.getByText(/^2 tailored resumes left this month\. More on /)).toBeVisible();
 
@@ -133,7 +133,7 @@ test.describe("on sale", () => {
   test("at the limit, the page says so and when it starts again", async ({ page }) => {
     test.setTimeout(120_000);
     await onboard(page);
-    await tailor(page, 8);
+    await tailor(page, 9);
     await open(page, "/resumes/new?choose");
     await expect(page.getByText(/^1 tailored resume left/)).toBeVisible();
     await tailor(page, 1); // from another tab
@@ -158,14 +158,14 @@ test.describe("on sale", () => {
     await expect(page.getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/pricing");
     await open(page, "/settings/plan");
     await expect(page.getByText("50 of 50")).toBeVisible();
-    await expect(page.getByText("1 of 10")).toBeVisible();
+    await expect(page.getByText("0 of 10")).toBeVisible();
   });
 
   test("the sidebar's ring says how much of the month is used", async ({ page }) => {
     test.setTimeout(120_000);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await onboard(page);
-    await tailor(page, 7);
+    await tailor(page, 8);
     await chat(page, 5);
     await open(page, "/jobs");
     const ring = (pct: number) => page.getByRole("button", { name: `Plan usage: ${pct}%` });

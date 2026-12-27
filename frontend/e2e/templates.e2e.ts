@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { makeResume, onboard } from "./helpers";
 
 // not networkidle: Next keeps its prefetch of /templates streaming (language.e2e.ts)
 const open = (page: Page, path: string) => page.goto(path);
@@ -28,6 +28,7 @@ test("the drawer goes from one template to the next, and signed out it offers si
 
 test("signed in, a template previews your resume, switches one you have and starts a new one", async ({ page }) => {
   await onboard(page);
+  await makeResume(page);
   // sign-up's link, followed by someone with an account
   await page.goto("/signup?template=clean-resume");
   await expect(page).toHaveURL(/\/templates\/clean-resume$/);

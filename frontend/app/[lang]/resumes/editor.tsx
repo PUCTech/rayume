@@ -1589,15 +1589,14 @@ export function Editor({
         <Panel id="chat" panelRef={right} collapsible collapsedSize={0} defaultSize={wide ? 400 : chatOpen ? "100" : 0} minSize={wide ? 300 : "100"} maxSize={wide ? 560 : "100"} groupResizeBehavior="preserve-pixel-size" onResize={(size) => setChat(size.inPixels > 1)} className="h-full overflow-hidden bg-surface">
             <aside hidden={!chat && !easing} className="flex h-full min-w-[300px] flex-col">
               <div className="min-h-0 flex-1">
-                <Chat
-                  // the chat seeds its messages once: start it again when the log arrives
-                  key={log ? "log" : "empty"}
-                  log={log}
-                  reply={reply}
-                  quotes={quotes}
-                  takeQuotes={() => setQuotes([])}
-                  name={base.profile.name.split(" ")[0]}
-                />
+                {/* the chat seeds its messages once, so it waits for the log: starting again would lose what's typed */}
+                {log ? (
+                  <Chat log={log} reply={reply} quotes={quotes} takeQuotes={() => setQuotes([])} name={base.profile.name.split(" ")[0]} />
+                ) : (
+                  <div aria-hidden className="flex h-full flex-col justify-end p-4">
+                    <div className="h-24 animate-pulse rounded-2xl bg-mist motion-reduce:animate-none" />
+                  </div>
+                )}
               </div>
             </aside>
         </Panel>

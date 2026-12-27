@@ -15,6 +15,7 @@ from ..exam_codes import exam_code
 from ..languages import master_language
 from ..models import Experience, ExperienceType, Log, LogLevel, User
 from ..rate_limits import count_try
+from ..resume_tailor import emphasized
 from ..schemas import (ExperienceCreate, GitHubImport, GitHubImportOut, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
                        ExperienceUpdate)
 
@@ -71,10 +72,14 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     position = db.scalar(select(func.coalesce(func.max(Experience.position) + 1, 0)).where(*mine(user)))
     created = [Experience(user_id=user.id, type=kind, raw_text=source, data=data, position=position + i)
                for i, (kind, source, data) in enumerate(entries)]
+    groups = profile.pop("skill_groups", None)  # how the CV lists its skills
     if skills := profile.pop("skills", None):  # a second CV adds to the list
         user.skills = experience_import.merge_skills(user.skills, skills)
     filled = [name for name, value in profile.items() if not getattr(user, name)]
     added = [*filled, "skills"] if skills else filled
+    if groups:
+        mine_too = experience_import.merge_groups((user.preferences or {}).get("skill_groups") or [], groups)
+        user.preferences = {**(user.preferences or {}), "skill_groups": mine_too}
     for name in filled:
         setattr(user, name, profile[name])
     db.add_all(created)
@@ -137,6 +142,7 @@ def create_experience(body: ExperienceCreate, user: CurrentUser, db: Session = D
         with ai_call(db, user, "refine", "refine_failed") as call:
             data, usage, stripped = experience_refine.refine_experience(body.type, body.raw_text)
             call.used(usage, stripped)
+        data["bullets"] = emphasized(data["bullets"], data["hard_skills"])
     lock_user(user, db)
     position = db.scalar(select(func.coalesce(func.max(Experience.position) + 1, 0))
                          .where(*mine(user)))
@@ -205,6 +211,7 @@ def refine_experience(public_id: str, user: CurrentUser, db: Session = Depends(g
     if (experience.raw_text, experience.data) != before:
         raise HTTPException(409, "experience_changed")
     call.entity_id = experience.id
+    data["bullets"] = emphasized(data["bullets"], data["hard_skills"])
     # the heading and the link the user gave it stay, unless their words name another
     experience.data = data | {k: data.get(k) or experience.data.get(k) for k in ("section", "url", "code")}
     db.add(updated_log(user, experience, ["data"]))

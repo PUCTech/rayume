@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { onboard, open } from "./helpers";
+import { makeResume, onboard, open } from "./helpers";
+import { api } from "./stack";
 
 test("an edit saves a new version, previews live, and shows in Code mode", async ({ page }) => {
   await onboard(page);
+  await makeResume(page);
   await open(page, "/resumes");
   await page.getByRole("link", { name: "Open My resume" }).click();
   await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/);
@@ -34,7 +36,11 @@ test("an edit saves a new version, previews live, and shows in Code mode", async
 
 test("a chat message changes the resume through the AI as a new version, and a failure changes nothing", async ({ page }) => {
   await onboard(page);
+  await makeResume(page);
   await open(page, "/resumes");
+  // a slow chat history: the box waits for it, so what's typed isn't lost when it arrives
+  await page.route(/\/chat\?resume_id=/, async (route) => { await new Promise((r) => setTimeout(r, 2000)); await route.continue(); });
+  const history = page.waitForResponse((r) => r.url().includes("/chat?resume_id="));
   await page.getByRole("link", { name: "Open My resume" }).click();
   await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/);
   const composer = page.getByRole("textbox", { name: /message|Say what to change/i }).last();
@@ -42,6 +48,9 @@ test("a chat message changes the resume through the AI as a new version, and a f
   // Gemini (faked) answers "Done."; the page opens on the version it wrote, the exchange kept in the chat
   const changed = page.waitForResponse((r) => r.url().endsWith("/changes"));
   await composer.fill("Make the summary shorter");
+  await history;
+  await page.waitForTimeout(300); // time for the page to show it
+  await expect(composer).toHaveValue("Make the summary shorter");
   await composer.press("Enter");
   const res = await changed;
   expect(res.status()).toBe(201);
@@ -67,6 +76,7 @@ test("a chat message changes the resume through the AI as a new version, and a f
 
 test("the simple editor keeps the form and the versions in its menu, and Compare shows what changed from the master", async ({ page }) => {
   await onboard(page);
+  await makeResume(page);
   await open(page, "/resumes");
   await page.getByRole("link", { name: "Open My resume" }).click();
   await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/);
@@ -91,6 +101,37 @@ test("the simple editor keeps the form and the versions in its menu, and Compare
   await menu.click();
   await page.getByRole("button", { name: /Version history/ }).click();
   await expect(page.getByRole("button", { name: "Restore version 1" })).toBeVisible();
+});
+
+test("the master keeps its margins and its skill lines, and a skill taken off one leaves the experience", async ({ page }) => {
+  await onboard(page);
+  const { access_token } = await (await page.request.post(`${api}/auth/refresh`)).json();
+  const headers = { Authorization: `Bearer ${access_token}` };
+  const lines = [{ label: "Frameworks", items: ["React"] }, { label: "Languages", items: ["TypeScript", "Go"] }];
+  await page.request.patch(`${api}/me`, { headers, data: { skills: ["Go"], preferences: { skill_groups: lines } } });
+  await open(page, "/resumes/master");
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("switch", { name: "Advanced mode" }).click();
+  await page.keyboard.press("Escape");
+  const patched = () => page.waitForResponse((r) => r.url() === `${api}/me` && r.request().method() === "PATCH");
+
+  let saved = patched();
+  const margins = page.getByRole("toolbar", { name: "Editing" }).getByRole("combobox", { name: "Margins" });
+  await margins.click();
+  await page.getByRole("option", { name: /^Narrow/ }).click();
+  expect((await (await saved).json()).preferences.master_setup.margin).toBe("narrow");
+
+  await page.getByRole("button", { name: "Languages: TypeScript, Go" }).click();
+  saved = patched();
+  await page.getByRole("region", { name: "Languages: TypeScript, Go" }).getByRole("textbox", { name: "Details" }).fill("Go, Rust");
+  const me = await (await saved).json();
+  expect(me.preferences.skill_groups).toEqual([lines[0], { label: "Languages", items: ["Go", "Rust"] }]);
+  expect(me.skills).toEqual(["Go", "Rust"]);
+  await expect.poll(async () => (await (await page.request.get(`${api}/experiences`, { headers })).json())[0].data.hard_skills).toEqual(["React"]);
+
+  await open(page, "/resumes/master");
+  await expect(page.getByRole("button", { name: "Languages: Go, Rust" })).toBeVisible();
+  await expect(margins).toContainText("Narrow");
 });
 
 for (const width of [390, 1440]) {

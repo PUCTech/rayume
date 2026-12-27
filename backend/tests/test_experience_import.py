@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from backend import ai, ai_calls, experience_import
 from backend.config import settings
+from backend.experience_import import _as_written
 from backend.models import Experience, Log
 from conftest import calls
 from test_experiences import count, logs, make_experience
@@ -98,7 +99,7 @@ def test_contacts_the_cv_does_not_have_are_dropped(client, db, generate, mariana
     res = client.post(PATH, json={"text": f"{CV}Backend developer who likes queues and payments"}, headers=auth(mariana))
 
     assert res.status_code == 201
-    assert res.json()["experiences"][0]["data"]["bullets"] == ["Built a FastAPI service; contact"]
+    assert res.json()["experiences"][0]["data"]["bullets"] == ["Built a <b>FastAPI</b> service; contact"]
     db.refresh(mariana)
     assert mariana.phone is None
     assert mariana.summary == "Hire me at now"
@@ -334,7 +335,7 @@ def test_a_language_that_isnt_a_tag_is_422(client, generate, mariana, language):
 
 def test_skills_no_entry_names_go_on_the_profile(client, db, generate, mariana):
     cv = CV + "SQL, AWS\nLanguages: Inglês: Fluente\n"
-    generate.return_value.text = output(profile=dict(PROFILE, skills=["python", "SQL", "AWS", "Inglês (Fluente)", "Kubernetes", "SQL (AWS, Ling"]))
+    generate.return_value.text = output(profile=dict(PROFILE, skills=[{"label": "Skills:", "items": ["python", "SQL", "AWS", "Inglês (Fluente)", "Kubernetes", "SQL (AWS, Ling"]}]))
 
     res = client.post(PATH, json={"text": cv}, headers=auth(mariana))
 
@@ -342,11 +343,14 @@ def test_skills_no_entry_names_go_on_the_profile(client, db, generate, mariana):
     assert res.status_code == 201 and "skills" in res.json()["profile"]
     db.refresh(mariana)
     assert mariana.skills == ["SQL", "AWS", "Inglês (Fluente)"]
+    # its line stays whole, whatever an entry also names, in the CV's order
+    assert mariana.preferences["skill_groups"] == [{"label": "Skills", "items": ["python", "SQL", "AWS", "Inglês (Fluente)"]}]
     # a second CV adds to the list
-    generate.return_value.text = output(profile=dict(PROFILE, skills=["sql", "Docker"]))
+    generate.return_value.text = output(profile=dict(PROFILE, skills=[{"label": "Outras", "items": ["sql", "Docker"]}]))
     client.post(PATH, json={"text": cv + "Docker"}, headers=auth(mariana))
     db.refresh(mariana)
     assert mariana.skills == ["SQL", "AWS", "Inglês (Fluente)", "Docker"]
+    assert mariana.preferences["skill_groups"][1:] == [{"label": "Outras", "items": ["Docker"]}]
 
 
 def test_a_current_role_read_as_ending_the_month_it_began_is_still_current(client, generate, mariana):
@@ -379,3 +383,15 @@ def test_a_heading_of_the_cvs_own_is_kept_and_a_usual_one_is_not(client, generat
     generate.return_value.text = output(entries=[JOB | {"section": "Work experience"}, award])
     res = client.post("/experiences/import", json={"text": CV}, headers=auth(mariana))
     assert [e["data"]["section"] for e in res.json()["experiences"]] == [None, "Hackathons"]
+
+
+@pytest.mark.parametrize(("line", "said", "kept"), [
+    ("Activities: Director, Chess Club; Member, Debate Team", "Served as Director, Chess Club.", "Director, Chess Club"),
+    ("key member of the committee for the academic week", "Was a key member of the committee for the academic week.", "Key member of the committee for the academic week"),
+    ("Diretora, Liga de Tecnologia", "Atuei como Diretora, Liga de Tecnologia", "Diretora, Liga de Tecnologia"),
+    ("Served as Director, Chess Club", "Served as Director, Chess Club", "Served as Director, Chess Club"),
+    ("Support technical initiatives", "Supports technical initiatives.", "Support technical initiatives."),
+    ("Chess Club, director", "Served as Director, Chess Club", "Served as Director, Chess Club"),
+])
+def test_no_verb_is_put_before_the_cvs_own_words(line, said, kept):
+    assert _as_written(said, f"UFPE\n{line}") == kept

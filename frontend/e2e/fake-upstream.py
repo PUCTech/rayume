@@ -19,6 +19,7 @@ Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, t
 
 import html
 import json
+import re
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -79,9 +80,15 @@ FOUND = [
 ]
 
 
+def pt(text: str) -> str:
+    """Its translation, with the bold around the same words."""
+    said = PT.get(text) or PT.get(re.sub("</?b>", "", text))
+    return re.sub("React|40 pessoas", r"<b>\g<0></b>", said) if said and "<b>" in text else said or text
+
+
 def translate(prompt: str) -> object:
     items = json.loads(html.unescape(prompt.split("<items>")[1].split("</items>")[0]))
-    return {"items": [{"id": i["id"], "texts": [PT.get(t, t) for t in i["texts"]]} for i in items]}
+    return {"items": [{"id": i["id"], "texts": [pt(t) for t in i["texts"]]} for i in items]}
 
 
 def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: list = []) -> object:

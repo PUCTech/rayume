@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Experience } from "@/lib/api";
 import type { User } from "@/lib/auth";
+import { plain } from "@/lib/experiences";
 import { reducedMotion } from "@/lib/motion";
 import { useLang } from "../lang";
 import { text } from "./text";
@@ -35,7 +36,7 @@ export function Paper({ me, experiences }: { me: User; experiences: Experience[]
               const isNew = !known.has(b);
               return (
                 <li key={i} ref={isNew ? fresh : undefined} className={isNew ? "-mx-1 rounded bg-ink/[0.06] px-1" : undefined}>
-                  {b.replace(/<\/?[biu]>/g, "")}
+                  {plain(b)}
                 </li>
               );
             })}

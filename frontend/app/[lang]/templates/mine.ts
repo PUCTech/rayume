@@ -5,7 +5,7 @@ import { ApiError, typesetPdf } from "@/lib/api";
 import { currentUser, onSwitch } from "@/lib/auth";
 import type { ResumeContent } from "@/lib/api";
 import { keep, readKept } from "@/lib/kept";
-import { buildBody } from "../resumes/model";
+import { buildBody, startDoc } from "../resumes/model";
 import { masterOf, useExperiences, useMasterFailed, useMe } from "../resumes/store";
 import { inline, styled } from "../resumes/tex";
 import type { Template } from "./api";
@@ -62,7 +62,7 @@ onSwitch(() => {
   unpacked = undefined;
 });
 
-const bodyOf = (content: ResumeContent) => `${content.language}\n${buildBody(content, false)}`;
+const bodyOf = (content: ResumeContent) => `${content.language}\n${content.setup ? JSON.stringify(content.setup) : ""}${buildBody(content, false)}`;
 
 // the pages this browser kept from another visit, read once for each state of the resume
 function unpack(account: string, body: string) {
@@ -82,12 +82,12 @@ function unpack(account: string, body: string) {
 }
 
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-async function typeset(slug: string, body: string, language?: string | null) {
+async function typeset(slug: string, content: ResumeContent) {
   const tex = await source(slug);
   if (!tex) throw new ApiError(502, "preview_failed");
   for (let tries = 0; ; tries++) {
     try {
-      return await typesetPdf(slug, inline(styled(tex, {}, language ?? undefined), body));
+      return await typesetPdf(slug, inline(styled(tex, startDoc(content).setup, content.language ?? undefined), buildBody(content, false)));
     } catch (e) {
       // busy: the person's rate or the sandbox's slots, free again in about a second
       if (!(e instanceof ApiError && e.status === 429) || tries === 3) throw e;
@@ -108,7 +108,7 @@ function render(slug: string, content: ResumeContent, edition?: string) {
   const body = bodyOf(content);
   let r = found(slug, body, edition);
   if (!r) {
-    const made: Render = { body, edition, pdf: typeset(slug, buildBody(content, false), content.language) };
+    const made: Render = { body, edition, pdf: typeset(slug, content) };
     renders.set(slug, made);
     made.pdf.catch(() => renders.get(slug) === made && renders.delete(slug));
     r = made;

@@ -1,19 +1,17 @@
 import { authed } from "@/lib/auth";
 import { templateOf } from "../templates/data";
 
-// What onboarding keeps in this tab: the template picked (signup can preset it), and the resume saved, so a reload
-// after saving doesn't write (and spend) a second one.
-export type Onboarding = { template: string; resume: string };
+// What onboarding keeps in this tab: the template picked (signup can preset it).
+export type Onboarding = { template: string };
 
 const key = "rayume:onboarding";
-const blank: Onboarding = { template: "classic", resume: "" };
+const blank: Onboarding = { template: "classic" };
 const known = (t: unknown): t is string => typeof t === "string" && !!templateOf(t);
 
 export function readOnboarding(): Onboarding {
   try {
     const kept = JSON.parse(sessionStorage.getItem(key) ?? "{}") as Partial<Record<keyof Onboarding, unknown>>;
-    const text = (v: unknown) => (typeof v === "string" ? v : "");
-    return { template: known(kept.template) ? kept.template : blank.template, resume: text(kept.resume) };
+    return { template: known(kept.template) ? kept.template : blank.template };
   } catch {
     return blank;
   }

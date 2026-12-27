@@ -23,7 +23,7 @@ from . import ai
 from .config import settings
 from .experience_refine import strip_new_contacts
 from .languages import VOICE, first_person
-from .resume_tailor import INFLATION, says, unsupported
+from .resume_tailor import INFLATION, emphasized, says, unsupported
 from .schemas import ExperienceData, GitHubProposal
 
 READ = 12  # repositories read at a time: each costs up to 20 requests, and a call of its own
@@ -469,6 +469,7 @@ def write(found: Found, entries: list[tuple[str, dict]], language: str) -> tuple
             hard_skills=[s for s in dict.fromkeys(project.hard_skills) if len(s) <= 40 and says(source.lower(), s.lower())][:10],
         ), source)
         stripped = stripped or dropped
+        data = data.model_copy(update={"bullets": emphasized(data.bullets, data.hard_skills)})
         # its address first: that is how the next import knows it, and /refine can run on the rest
         commits = "\n".join(["Commits:", *repo.commits])[:1500] if repo.commits else ""
         raw = "\n".join(filter(None, [repo.url, repo.description, commits, repo.readme]))[:5000]

@@ -4,11 +4,12 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent,
 import { ArrowLeft, ArrowSquareOut, Check, CircleNotch, FileArrowUp, FileText, LinkSimple, Plus, NotePencil } from "@/components/icons";
 import { buttonClass } from "@/components/site";
 import { copy, type Lang } from "@/lib/i18n";
-import type { CareerStage } from "@/lib/auth";
+import type { CareerStage, Link } from "@/lib/auth";
 import type { Experience } from "@/lib/experiences";
 import { GitHub, input } from "../(auth)/form";
 import { stages } from "../career";
 import { useLang } from "../lang";
+import { isWebUrl, PORTFOLIO, shown, siteOf, withScheme } from "../settings/profile/links";
 import { Words } from "../words";
 import { ACCEPT, readFile } from "./cv";
 import { choices, isTech, nameOf, pasts, pastName, starts, type Past, type Q } from "./questions";
@@ -37,6 +38,11 @@ const text = copy({
     pasteHint: "Your old CV, or a few lines: where you study, what you built, any job",
     read: "Read it",
     nothing: "I don't have a CV yet",
+    links: "Where can people find you?",
+    linksHint: "These go at the top of your resume. Leave empty any you don't have.",
+    portfolio: "Portfolio",
+    linkExample: { LinkedIn: "linkedin.com/in/you", GitHub: "github.com/you", other: "yoursite.com" },
+    badLink: "That isn't a web address. Check it, or leave it empty.",
     stage: "Where are you right now?",
     stageHint: "This stays off your resume.",
     role: "What are you going for?",
@@ -94,6 +100,11 @@ const text = copy({
     pasteHint: "Seu CV antigo, ou algumas linhas: onde você estuda, o que construiu, algum emprego",
     read: "Ler",
     nothing: "Ainda não tenho CV",
+    links: "Onde as pessoas encontram você?",
+    linksHint: "Vão no topo do seu currículo. Deixe vazio o que você não tiver.",
+    portfolio: "Portfólio",
+    linkExample: { LinkedIn: "linkedin.com/in/voce", GitHub: "github.com/voce", other: "seusite.com" },
+    badLink: "Isso não é um endereço da web. Confira, ou deixe vazio.",
     stage: "Qual é o seu momento?",
     stageHint: "Isso não entra no currículo.",
     role: "Que vaga você procura?",
@@ -132,7 +143,7 @@ const text = copy({
 
 export type Dates = { start: string; end: string | null };
 // drop: the introduction stays off the resumes
-export type Answer = { picks: string[]; words: string; dates?: Dates; drop?: boolean };
+export type Answer = { picks: string[]; words: string; dates?: Dates; drop?: boolean; links?: Link[] };
 export const noAnswer: Answer = { picks: [], words: "" };
 
 const tap =
@@ -431,6 +442,84 @@ function More({ onClick, children }: { onClick: () => void; children: ReactNode 
   );
 }
 
+// "raul" alone in the LinkedIn or GitHub field is a handle
+const homes: Record<string, string> = { LinkedIn: "https://www.linkedin.com/in/", GitHub: "https://github.com/" };
+const linkOf = (label: string, typed: string): Link => {
+  const url = homes[label] && /^@?[\p{L}\d_-]+$/u.test(typed) ? homes[label] + typed.replace("@", "") : withScheme(typed);
+  return { label: siteOf(url) ?? label, url };
+};
+
+function Links({ links, onDone, onBack, aside }: { links: Link[]; onDone: (links: Link[]) => void; onBack?: () => void; aside?: ReactNode }) {
+  const t = text[useLang()];
+  const id = useId();
+  const [rows, setRows] = useState(() => {
+    const left = [...links];
+    const row = (label: string, was?: Link) => ({ label, was, typed: shown(was?.url ?? "") });
+    const take = (is: (l: Link) => boolean) => {
+      const i = left.findIndex(is);
+      return i < 0 ? undefined : left.splice(i, 1)[0];
+    };
+    const known = ["LinkedIn", "GitHub"].map((site) => row(site, take((l) => siteOf(l.url) === site)));
+    const own = take((l) => !siteOf(l.url));
+    return [...known, row(own?.label ?? PORTFOLIO, own), ...left.map((l) => row(l.label, l))];
+  });
+  const [bad, setBad] = useState(-1);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const all = rows.map(({ label, was, typed }) => (was && typed === shown(was.url) ? was : typed.trim() ? linkOf(label, typed.trim()) : null));
+    const wrong = all.findIndex((l) => l && !isWebUrl(l.url));
+    setBad(wrong);
+    if (wrong >= 0) return document.getElementById(`${id}-${wrong}`)?.focus();
+    onDone(all.filter((l) => l !== null));
+  };
+  return (
+    <Frame
+      title={t.links}
+      hint={t.linksHint}
+      onBack={onBack}
+      aside={aside}
+      foot={
+        <button type="submit" form={id} className={buttonClass({ size: "lg" })}>
+          {t.next}
+        </button>
+      }
+    >
+      <form id={id} onSubmit={submit} noValidate className="grid gap-5">
+        {rows.map((r, i) => (
+          <div key={i} className="ob-tap" style={{ "--d": `${i * 40}ms` } as CSSProperties}>
+            <label htmlFor={`${id}-${i}`} className="text-[14px] font-medium">
+              {r.label === PORTFOLIO ? t.portfolio : r.label}
+            </label>
+            <input
+              id={`${id}-${i}`}
+              type="url"
+              inputMode="url"
+              value={r.typed}
+              maxLength={300}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={t.linkExample[r.label as "LinkedIn" | "GitHub"] ?? t.linkExample.other}
+              aria-invalid={bad === i || undefined}
+              aria-describedby={bad === i ? `${id}-bad` : undefined}
+              onChange={(e) => {
+                setBad(-1);
+                setRows((was) => was.map((x, j) => (j === i ? { ...x, typed: e.target.value } : x)));
+              }}
+              className={input}
+            />
+            {bad === i && (
+              <p id={`${id}-bad`} role="alert" className="mt-2 text-[14px] text-error-text">
+                {t.badLink}
+              </p>
+            )}
+          </div>
+        ))}
+      </form>
+    </Frame>
+  );
+}
+
 const inLang = (tag: string, lang: Lang) => new Intl.DisplayNames([lang], { type: "language" }).of(tag.split("-")[0].toLowerCase()) ?? tag;
 
 export function Question({ q, saved, stage, onAnswer, onBack, aside }: { q: Q; saved: Answer; stage?: CareerStage; onAnswer: (a: Answer) => void; onBack?: () => void; aside?: ReactNode }) {
@@ -464,6 +553,7 @@ export function Question({ q, saved, stage, onAnswer, onBack, aside }: { q: Q; s
   );
   const frame = { onBack, foot, aside };
 
+  if (q.kind === "links") return <Links links={saved.links ?? []} onDone={(links) => send({ ...a, links })} onBack={onBack} aside={aside} />;
   if (q.kind === "stage") {
     const all = stages(lang);
     return (

@@ -1,18 +1,60 @@
 import { expect, test, type Page } from "@playwright/test";
-import { aboutYou, CV, onboard, open, pasteCv, signUp } from "./helpers";
+import { aboutYou, CV, noLinks, onboard, open, pasteCv, signUp } from "./helpers";
 
 const h = (page: Page, name: string | RegExp) => expect(page.getByRole("heading", { name })).toBeVisible({ timeout: 30_000 });
 const next = (page: Page) => page.getByRole("button", { name: "Continue" }).click();
 const skip = (page: Page) => page.getByRole("button", { name: "Skip" }).click();
 const start = "Start with what you already have";
 
-test("a pasted CV becomes a resume, listed in /resumes, that downloads as a typeset PDF", async ({ page }) => {
+test("a pasted CV becomes the Master Resume, the only one in /resumes, that downloads as a typeset PDF", async ({ page }) => {
   await onboard(page);
-  await expect(page.getByRole("link", { name: "Open My resume" })).toBeVisible();
-  await page.getByRole("button", { name: "More for My resume" }).click();
+  await expect(page.getByRole("heading", { name: "Master resume" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Open / })).toHaveCount(1);
+  await page.getByRole("link", { name: "Open Master resume" }).click();
+  await expect(page).toHaveURL(/\/resumes\/master$/);
+  // its name is its own
+  await expect(page.getByRole("button", { name: "Rename" })).toHaveCount(0);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).click();
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+});
+
+test("the links come before the CV is read, filled in from it, and go on the resume", async ({ page }) => {
+  await signUp(page);
+  let read = false;
+  page.on("request", (r) => (read ||= r.url().includes("/experiences/import")));
+  await page.getByRole("button", { name: "Paste it or say it" }).click();
+  await page.getByRole("textbox", { name: "Paste it or say it" }).fill(`Test User\nme@example.com | linkedin.com/in/test-user\n${CV}`);
+  await page.getByRole("button", { name: "Read it" }).click();
+  await h(page, "Where can people find you?");
+  await expect(page.getByRole("textbox", { name: "LinkedIn" })).toHaveValue("linkedin.com/in/test-user");
+  // back keeps the CV
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("textbox", { name: "Paste it or say it" })).toHaveValue(/linkedin\.com/);
+  await page.getByRole("button", { name: "Read it" }).click();
+  // a handle is enough; what isn't an address says so
+  await page.getByRole("textbox", { name: "GitHub" }).fill("test-user");
+  await page.getByRole("textbox", { name: "Portfolio" }).fill("not a site");
+  await next(page);
+  await expect(page.getByRole("alert").filter({ hasText: "isn't a web address" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Portfolio" }).fill("test-user.dev");
+  expect(read).toBe(false);
+  await next(page);
+  await aboutYou(page);
+  await h(page, /already a resume/);
+  await page.getByRole("button", { name: "Add my GitHub projects" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import from GitHub" });
+  await expect(dialog.getByLabel("GitHub username or profile link")).toHaveValue("github.com/test-user");
+  await dialog.getByRole("button", { name: "Read my repositories" }).click();
+  await dialog.getByRole("button", { name: "Add 1 project" }).click();
+  await h(page, "Found 2 things, and it's already a resume");
+  const saved = page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH" && !!r.request().postDataJSON().preferences?.template);
+  await page.getByRole("button", { name: "Save my resume" }).click();
+  expect((await (await saved).json()).links).toEqual([
+    { label: "LinkedIn", url: "https://linkedin.com/in/test-user" },
+    { label: "GitHub", url: "https://github.com/test-user" },
+    { label: "Portfolio", url: "https://test-user.dev/" },
+  ]);
 });
 
 test("a CV pasted before the page finished loading still gets asked about", async ({ page }) => {
@@ -119,6 +161,7 @@ test("a CV that opens with an introduction gets asked whether resumes should", a
 test("someone with no CV gets a resume from what they tap and tell", async ({ page }) => {
   await signUp(page);
   await page.getByRole("button", { name: "I don't have a CV yet" }).click();
+  await noLinks(page);
   await aboutYou(page);
   await h(page, "Which of these have you done?");
   await page.getByRole("checkbox", { name: "A job or internship" }).click();
@@ -134,6 +177,7 @@ test("someone with no CV gets a resume from what they tap and tell", async ({ pa
 test("telling nothing leads back to the start, with why", async ({ page }) => {
   await signUp(page);
   await page.getByRole("button", { name: "I don't have a CV yet" }).click();
+  await noLinks(page);
   for (const name of ["Where are you right now?", "What are you going for?", "Which of these have you done?", "Which city are you in?"]) {
     await h(page, name);
     await skip(page);
@@ -149,6 +193,9 @@ test("GitHub projects are a way to start", async ({ page }) => {
   await dialog.getByLabel("GitHub username or profile link").fill("ana");
   await dialog.getByRole("button", { name: "Read my repositories" }).click();
   await dialog.getByRole("button", { name: "Add 1 project" }).click();
+  // the one just read
+  await expect(page.getByRole("textbox", { name: "GitHub" })).toHaveValue("github.com/ana");
+  await noLinks(page);
   await aboutYou(page);
   await h(page, "Found one thing, and it's already a resume");
 });
@@ -203,6 +250,8 @@ test("a line can be said out loud, in Portuguese too", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Quero colar ou falar" })).toHaveValue(/bot de Discord/);
   expect(await page.evaluate(() => (window as unknown as { heardIn: string }).heardIn)).toBe("pt-BR");
   await page.getByRole("button", { name: "Ler", exact: true }).click();
+  await h(page, "Onde as pessoas encontram você?");
+  await page.getByRole("button", { name: "Continuar" }).click();
   await h(page, "Qual é o seu momento?");
 });
 
@@ -245,6 +294,7 @@ test("a CV that couldn't be read is still there to try again", async ({ page }) 
   await expect(page.getByRole("textbox", { name: "Paste it or say it" })).toHaveValue("Software engineering intern, Acme, 2025");
   await page.unroute("**/experiences/import**");
   await page.getByRole("button", { name: "Read it" }).click();
+  await noLinks(page);
   await aboutYou(page);
   await h(page, /already a resume/);
 });
@@ -263,6 +313,7 @@ test("a CV comes in from the file picker or pasted as a copied file, read on the
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: /Drop your CV here/ }).click();
   await (await chooser).setFiles("public/resumes/classic.pdf");
+  await noLinks(page);
   await aboutYou(page);
   await h(page, /already a resume/);
 });
@@ -278,6 +329,7 @@ test("a Lattes comes in from the zip it downloads as, without what a resume does
 
   const sent = page.waitForRequest((r) => r.url().endsWith("/experiences/import") && r.method() === "POST");
   await pick.setInputFiles("e2e/lattes.zip");
+  await noLinks(page);
   const { text } = (await sent).postDataJSON();
   for (const kept of [
     "Rio de Janeiro, RJ, Brasil",

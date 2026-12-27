@@ -624,7 +624,7 @@ def test_tailoring_drops_text_its_entry_doesnt_support(client, db, world, genera
     res = create(client, world, experience_ids=[world["first"].public_id])
     assert res.status_code == 201
     [entry] = res.json()["content"]["entries"]
-    assert entry["bullets"] == ["Python payments API for invoices", *DATA["bullets"]] and entry["hard_skills"] == ["Python"]
+    assert entry["bullets"] == ["<b>Python</b> payments API for invoices", *DATA["bullets"]] and entry["hard_skills"] == ["Python"]
     assert res.json()["content"]["profile"]["summary"] == "Built the payments API."
 
 

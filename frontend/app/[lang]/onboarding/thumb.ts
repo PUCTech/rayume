@@ -1,5 +1,5 @@
-// The first page of a PDF (a blob URL) drawn at a width in CSS pixels, as a PNG blob URL: a card's picture
-export async function firstPage(url: string, width: number): Promise<string> {
+// The first page of a PDF (a blob URL) drawn at a width in CSS pixels, as a PNG blob URL: a card's picture, and how many pages it has
+export async function firstPage(url: string, width: number): Promise<{ pic: string; pages: number }> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   const task = pdfjs.getDocument({ url });
@@ -11,7 +11,8 @@ export async function firstPage(url: string, width: number): Promise<string> {
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     await page.render({ canvas, viewport }).promise;
-    return await new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(URL.createObjectURL(b)) : fail(new Error("no image"))), "image/png"));
+    const pic = await new Promise<string>((ok, fail) => canvas.toBlob((b) => (b ? ok(URL.createObjectURL(b)) : fail(new Error("no image"))), "image/png"));
+    return { pic, pages: doc.numPages };
   } finally {
     void task.destroy();
   }

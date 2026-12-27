@@ -82,7 +82,7 @@ def language_for(user: User, experiences: list[Experience], job: JobPosting | No
 def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosting | None, language: str,
            change: tuple[dict, str] | None = None, template: Template | None = None, setup: dict | None = None) -> tuple[dict, AiCall, str | None]:
     """Run the AI on the Master Resume in `language` (translated first where it isn't). Returns the content, the call (save_version links it to the version) and, on a change, the model's
-    reply. 502 when it fails, saving nothing. With a `template` (and the `setup` it will print in), it is cut to one page
+    reply. 502 when it fails, saving nothing. With a `template` (and the `setup` it will print in), it is set tighter or cut to one page
     where one_page.wanted. Everything read before it is stale after it: lock, then read again."""
     if not change:
         check_plan(db, user, "tailor")  # ai_call checks it again; this one is before a translation that would be for nothing
@@ -96,7 +96,7 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
         call.used(usage, stripped)
         if page:
             shorter = one_page.one_page(content | {"setup": setup}, job, *page)
-            content = resume_tailor.shortened(content, shorter) | {"setup": content.get("setup")}
+            content = resume_tailor.shortened(content, shorter)
     return content | ({"language": master.language} if master.language else {}), call, reply
 
 
@@ -132,10 +132,10 @@ def save_version(db: Session, user: User, resume: Resume, call: AiCall | None = 
 
 
 def rewritten(current: Resume, content: dict) -> dict:
-    """Content the AI wrote, kept in the current version's font, size and margins. Hand-written LaTeX (tex) isn't
+    """Content the AI wrote, kept in the current version's font, size and margins (or the tighter ones that made it one page). Hand-written LaTeX (tex) isn't
     carried over: it was written for the old content."""
     # an older version has no language: the AI's word for it, else the current one's
-    return content | {"setup": current.content.get("setup"), "tex": None,
+    return content | {"setup": content.get("setup") or current.content.get("setup"), "tex": None,
                       "language": content.get("language") or current.content.get("language")}
 
 
