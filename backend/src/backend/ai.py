@@ -86,7 +86,14 @@ def generate(*, system: str, contents: str | list, schema: dict, max_tokens: int
     if tools and not _used_tool(data):
         raise ValueError("The model answered without using its tool")
     message = data["choices"][0]["message"]
-    return message["content"], usage, [a["url_citation"] for a in message.get("annotations") or [] if a.get("type") == "url_citation"]
+    return _unescaped(message["content"]), usage, [a["url_citation"] for a in message.get("annotations") or [] if a.get("type") == "url_citation"]
+
+
+def _unescaped(text: str | None) -> str | None:
+    """The JSON text without the entities html.escape put in the prompt, which the model sometimes copies: a job title
+    printed as "Cofundador &amp; Desenvolvedor"."""
+    plain = {"&amp;": "&", "&lt;": "<", "&gt;": ">", "&#x27;": "'", "&quot;": '\\"'}
+    return text and re.sub("|".join(plain), lambda m: plain[m[0]], text)
 
 
 def _used_tool(data: dict) -> bool:

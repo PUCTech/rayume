@@ -83,3 +83,17 @@ def test_a_weak_project_goes_before_the_best_one_loses_a_line(worker):
     many = content(("project", ["Python API", "PostgreSQL schema", "Shipped it"]), ("project", ["Python CLI"]), ("project", ["Python bot"]), ("project", ["Painted a wall"]))
     worker.room = 5
     assert bullets(one_page.one_page(many, JOB, "classic", "")) == ["Python API", "PostgreSQL schema", "Shipped it", "Python CLI", "Python bot"]
+
+
+def test_past_four_jobs_the_weakest_go_and_the_best_keep_two_lines(worker):
+    jobs = content(*[("professional", b) for b in (["Ran events", "Wrote posts"], ["Python API", "PostgreSQL schema"], ["Python CLI", "Python bot"],
+                                                   ["Sold shoes"], ["Python ETL", "PostgreSQL dump"], ["Sold hats"])], ("education", ["Taught chess"]))
+    worker.room = 9
+    assert bullets(one_page.one_page(jobs, JOB, "classic", "")) == ["Ran events", "Wrote posts", "Python API", "PostgreSQL schema", "Python CLI",
+                                                                   "Python bot", "Python ETL", "PostgreSQL dump", "Taught chess"]
+
+
+def test_four_jobs_or_fewer_all_stay(worker):
+    jobs = content(*[("professional", ["Python API", "Ran events"])] * 4, ("project", ["Python CLI"]), ("project", ["Python bot"]))
+    worker.room = 6
+    assert len(one_page.one_page(jobs, JOB, "classic", "")["entries"]) == 6

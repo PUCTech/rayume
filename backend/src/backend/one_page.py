@@ -34,7 +34,9 @@ def wanted(user_stage: str | None, job: JobPosting | None) -> bool:
 
 def cut_order(content: dict, job: str) -> list[tuple[int, int | None]]:
     """What to leave out, first to last, as (entry, bullet), or (entry, None) for a whole one. The least related to the job
-    goes first, and of two alike the older. Every job and degree stays, with at least a bullet, and so do two projects."""
+    goes first, and of two alike the older. Every job and degree stays, with at least a bullet, and so do two
+    projects. Someone with more than four jobs keeps the newest and the three best jobs and projects after it instead: four
+    that say something beat ten with a line each."""
     asked, entries = stems(job), content["entries"]
     left = {i: list(range(len(e["bullets"]))) for i, e in enumerate(entries)}
 
@@ -44,6 +46,7 @@ def cut_order(content: dict, job: str) -> list[tuple[int, int | None]]:
     def bullets(keep: int) -> list[tuple]:
         return [(related(entries[i]["bullets"][j]), -i, -j) for i, js in left.items() if len(js) > keep for j in js]
 
+    many = sum(e["type"] == "professional" for e in entries) > 4
     order: list[tuple[int, int | None]] = []
     while True:
         projects = [i for i in left if entries[i]["type"] == "project"]
@@ -53,7 +56,9 @@ def cut_order(content: dict, job: str) -> list[tuple[int, int | None]]:
             left[-i].remove(-j)
             order.append((-i, -j))
             continue
-        extra = (projects if len(projects) > 2 else []) + [i for i in left if entries[i]["type"] == "volunteering"]
+        jobs = [i for i in left if entries[i]["type"] == "professional"]
+        extra = ((projects if len(projects) > 2 else []) + [i for i in left if entries[i]["type"] == "volunteering"]
+                 or (jobs[1:] + projects if many and len(jobs) + len(projects) > 4 else []))
         if extra:
             i = min(extra, key=lambda i: (related(entries[i]["title"], *entries[i]["bullets"], *entries[i]["hard_skills"]), -i))
             del left[i]
