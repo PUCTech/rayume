@@ -1,5 +1,7 @@
+from datetime import datetime, timezone
+
 from test_renders import auth, client, db, make_user  # noqa: F401 (fixtures)
-from backend.models import Template
+from backend.models import Experience, Template
 
 
 def test_a_new_account_is_not_onboarded(client, db):
@@ -72,3 +74,21 @@ def test_skills_are_replaced_and_capped(client, db):
     assert client.patch("/me", json={"skills": []}, headers=auth(user)).json()["skills"] == []
     for bad in (None, ["x" * 41], ["SQL"] * 61, [""]):
         assert client.patch("/me", json={"skills": bad}, headers=auth(user)).status_code == 422
+
+
+def test_me_says_what_the_master_is_written_in(client, db):
+    user = make_user(db)
+    user.language = "pt-BR"
+    db.commit()
+    says = lambda: client.get("/me", headers=auth(user)).json()["written_in"]  # noqa: E731
+    assert says() == "pt-BR"  # nothing written yet: the app's
+    entry = Experience(user_id=user.id, type="professional", raw_text="", position=0,
+                       data={"title": "Backend Developer", "bullets": ["Built the payments API with the team"]})
+    db.add(entry)
+    db.commit()
+    assert says() == "en"
+    entry.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+    assert says() == "pt-BR"
+    # what an import or the person said wins
+    assert client.patch("/me", json={"resume_language": "es"}, headers=auth(user)).json()["written_in"] == "es"

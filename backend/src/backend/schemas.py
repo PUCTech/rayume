@@ -821,7 +821,8 @@ class UserOut(BaseModel):
     email: EmailStr
     username: str
     language: str  # the app's: its pages, emails and Rayume's chat
-    resume_language: str | None  # the Master Resume's: the language its entries are written in (null: the app's)
+    resume_language: str | None  # the Master Resume's: as an import or the user said (null: neither has)
+    written_in: str  # the same, always known: resume_language, else what the entries' words say, else the app's
 
     profession: str | None
     summary: str | None

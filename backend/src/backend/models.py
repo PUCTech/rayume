@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from sqlalchemy import BigInteger, CheckConstraint, Enum, FetchedValue, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, select, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
-from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, object_session, relationship
 
 from .ai import Usage
 from .db import Base
@@ -88,7 +88,7 @@ class User(Timestamps, Base):
     address: Mapped[str | None]
     picture_url: Mapped[str | None]
     language: Mapped[str] = mapped_column(server_default="en")
-    # the Master Resume's language (BCP 47), set by the first CV import; null means the app's (language)
+    # the Master Resume's language (BCP 47), set by the first CV import; null: languages.master_language works it out
     resume_language: Mapped[str | None]
     links: Mapped[list | None] = mapped_column(JSONB)
     # what they know that no entry names, spoken languages included: ["SQL", "Inglês (Fluente)"]. An entry's own are in its data
@@ -150,6 +150,15 @@ class User(Timestamps, Base):
     @property
     def linkedin_connected(self) -> bool:
         return self.linkedin_id is not None
+
+    @property
+    def written_in(self) -> str:
+        """languages.master_language, reading the live entries only when resume_language doesn't say."""
+        from .languages import master_language  # languages.py imports this module
+
+        db = object_session(self)
+        live = select(Experience).where(Experience.user_id == self.id, Experience.deleted_at.is_(None))
+        return master_language(self, [] if self.resume_language or db is None else db.scalars(live))
 
 
 class Experience(Timestamps, Base):

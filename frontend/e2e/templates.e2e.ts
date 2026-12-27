@@ -178,6 +178,24 @@ test("a second visit shows your pages without typesetting, until the resume or a
   expect(new Set(asked).size).toBe(cards);
 });
 
+test("an English resume in a Portuguese account keeps English headings, with no language set", async ({ page }) => {
+  await onboard(page);
+  const authorized = page.waitForRequest((r) => r.url().endsWith("/experiences") && !!r.headers().authorization);
+  await open(page, "/templates");
+  const request = await authorized;
+  const patched = await page.request.patch(`${new URL(request.url()).origin}/me`, {
+    headers: { authorization: request.headers().authorization },
+    data: { language: "pt-BR", resume_language: null },
+  });
+  expect(patched.status()).toBe(200);
+  const sent = page.waitForRequest((r) => r.url().endsWith("/renders/live") && r.postDataJSON().template === "clean-resume");
+  await open(page, "/templates/clean-resume");
+  const { tex } = (await sent).postDataJSON();
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  expect(tex).toContain("Experience");
+  expect(tex).not.toContain("Experiência");
+});
+
 test("signing out erases your pages, and the next account never sees them", async ({ page }) => {
   test.slow(); // two accounts
   await onboard(page);

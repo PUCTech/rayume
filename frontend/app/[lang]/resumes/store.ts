@@ -88,7 +88,12 @@ export async function hideSkill(id: string, hidden: boolean) {
 export const useExperiences = () => experiences.use().data;
 // true when the account or its experience couldn't be read
 export const useMasterFailed = () => [me.use().error, experiences.use().error].some(Boolean);
-export const reloadExperiences = experiences.reload;
+// the account too: its written_in follows the entries
+const reloadMe = () => void (me.read() && me.reload());
+export const reloadExperiences = () => {
+  experiences.reload();
+  reloadMe();
+};
 // one experience's data replaced as it is, without the AI (a skill added from /home, and its undo)
 export async function saveExperience(id: string, data: ExperienceData) {
   const e = await api<Experience>(`/experiences/${id}`, { method: "PATCH", body: { data } });
@@ -255,6 +260,7 @@ export async function translateResume(id: string, language: Lang) {
 export async function addExperience(type: Experience["type"], raw_text: string) {
   const e = await api<Experience>("/experiences", { method: "POST", body: { type, raw_text } });
   experiences.set([...(experiences.read() ?? []), e]);
+  reloadMe();
   return e;
 }
 
@@ -385,9 +391,8 @@ export const masterOf = (u: User, list: Experience[]): Master => ({
   content: {
     profile: { name: u.name, profession: u.profession, summary: u.summary, email: u.email, phone: u.phone, address: u.address, links: u.links },
     entries: list.map((e) => ({ type: e.type, ...e.data })),
-    // the master has no version to say what language it's in: its entries', which the first CV import set (an
-    // English CV in a pt-BR account prints English headings), else the app's, which the user writes in
-    language: u.resume_language ?? u.language,
+    // its entries' language, not the app's: an English CV in a pt-BR account prints English headings
+    language: u.written_in,
   },
   ids: list.map((e) => e.public_id),
 });
@@ -431,7 +436,7 @@ export async function saveMaster(synced: Synced, next: Folded) {
   if (!same(order, synced.keys.map((k) => synced.ids.get(k)))) await api("/experiences/order", { method: "PUT", body: { ids: order } });
   synced.content = next.content;
   synced.keys = next.keys;
-  experiences.reload();
+  reloadExperiences();
 }
 
 // resumes tailored just now (new/new.tsx): the editor opens them on what changed, when anything did
