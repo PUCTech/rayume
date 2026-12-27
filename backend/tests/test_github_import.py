@@ -245,7 +245,7 @@ def test_each_is_written_on_its_own_counted_as_one_and_one_failing_loses_only_it
 
 def test_the_model_reads_the_files_it_picked_and_only_ones_that_are_there(client, github, written, ana):
     github.repos = [repo("grafo")]
-    github.code = {"grafo": {f"src/f{i}.c": "x" * (90 - i) for i in range(9)} | {"src/heap.c": "node->next = malloc(sizeof(Node));", "tests/test_heap.c": "x" * 99,
+    github.code = {"grafo": {f"src/f{i}.c": "x" * (90 - i) for i in range(15)} | {"src/heap.c": "node->next = malloc(sizeof(Node));", "tests/test_heap.c": "x" * 99,
                                                                                 "Makefile": "LDFLAGS=-lm", "node_modules/a.js": "x"}}
 
     def call(**kw):

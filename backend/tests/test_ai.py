@@ -43,6 +43,14 @@ def test_sends_a_strict_schema_to_providers_that_enforce_it(upstream):
     assert body["provider"] == {"require_parameters": True, "data_collection": "deny"}
 
 
+def test_another_model_goes_first_and_ours_is_its_fallback(upstream):
+    replies, sent = upstream
+    replies += [ok("{}"), ok("{}")]
+    for model in (settings.github_model, settings.ai_model):
+        ai.generate_json(system="s", contents="x", schema={}, max_tokens=9, timeout_s=5, model=model)
+    assert (sent[0]["model"], sent[0]["models"]) == (settings.github_model, [settings.ai_model]) and "models" not in sent[1]
+
+
 def test_no_thinking_keeps_the_callers_cap(upstream):
     replies, sent = upstream
     replies.append(ok("{}"))
