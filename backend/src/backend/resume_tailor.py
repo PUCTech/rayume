@@ -163,6 +163,7 @@ IMPLIED = {
     "numpy": "python", "pandas": "python", "laravel": "php", "github": "git", "gitlab": "git",
     "dynamodb": "nosql aws", "mongodb": "nosql", "aws lambda": "serverless", "ec2": "aws", "aws rds": "sql", "gemini": "ai ia llm", "llm": "ai ia", "rag": "ai ia llm", "machine learning": "ai ia",
     "continuous integration": "ci", "integração contínua": "ci", "ai": "ia",
+    "psycopg": "postgresql sql python notify", "nfkd": "unicode", "nfd": "unicode", "jtextfield": "swing", "jframe": "swing", "jpanel": "swing", "onbeforecompile": "glsl", "getelementbyid": "javascript", "localstorage": "javascript", "r2": "cloudflare",
 }
 # How people misspell a tool: one name, so spelling it right adds nothing. Never two tools that only look alike.
 MISSPELLED = {

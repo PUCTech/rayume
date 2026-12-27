@@ -125,9 +125,9 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: li
     if "draft" in props:  # the home page's chat: otherwise always the same line, with no number the user didn't say
         return {"posting": False, "language": "English", "reply": "How many people used it?", "job": None, "step": None, "title": "Dashboard in React", "draft": {
             "experience_id": None, "type": "professional", "bullet": "Built a dashboard in React", "skills": ["React"]}}
-    if set(props) == {"projects"}:  # GitHub: the web app is worth showing, the notes aren't
-        return {"projects": [{"id": i, "same": False, "worth": i == 0, "title": "Cafeteria queue", "hard_skills": ["React", "FastAPI"],
-                              "bullets": ["Built a web app that shows the cafeteria queue, used by 600 students"]} for i in range(2)]}
+    if "worth" in props:  # GitHub: the web app is worth showing, the notes aren't
+        return {"same": False, "worth": "cafeteria-queue" in said, "facts": [], "title": "Cafeteria queue", "hard_skills": ["React", "FastAPI"],
+                "bullets": ["Built a web app that shows the cafeteria queue, used by 600 students"]}
     # tailoring to a job: what it needs, each entry's rewrites, and the checker's yes (backend/src/backend/rewrite.py)
     if set(props) == {"questions", "gaps", "ask"}:  # the interview sheet
         return {"questions": [{"question": "What did you build with React?", "from": [0], "tip": "Start with who used it."},
@@ -186,6 +186,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, b"[]", "application/json")
             if parts[4] == "languages":
                 return self.send(200, b'{"TypeScript": 9}', "application/json")
+            if parts[4] == "git":
+                return self.send(200, b'{"tree": []}', "application/json")
             return self.send(200, REPOS[parts[3]][1].encode(), "text/plain")
         self.send(200, b'{"ok": true}', "application/json")
 

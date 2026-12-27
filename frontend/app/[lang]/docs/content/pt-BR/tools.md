@@ -23,7 +23,7 @@ Quem escreve seus currículos é a IA do seu app, e o Rayume confere o que ela e
 | Atualizar experiência | Corrige ou completa uma |
 | Reordenar experiências | Coloca numa nova ordem |
 | Importar currículo | Transforma o texto de um currículo em entradas. **IA do Rayume** |
-| Ler projetos do GitHub | Acha nos seus repositórios públicos e commits os projetos que valem entrar, também os em grupo. **IA do Rayume** |
+| Ler projetos do GitHub | Acha no código e nos commits dos seus repositórios públicos os projetos que valem entrar, também os em grupo. **IA do Rayume** |
 | Ver tradução, Corrigir tradução | Como o seu currículo mestre fica no outro idioma, e um jeito melhor de dizer uma linha |
 
 ## Vagas
