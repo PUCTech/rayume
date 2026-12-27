@@ -8,19 +8,9 @@ Rules: one step at a time, each its own PR. A step is done when its "Done when" 
 
 Free, in January 2027, then the campaign. Plus and Pro are already on sale.
 
-Before it, in this order: steps 3, 6, 10 and 11. The rest waits. No new feature gets in unless a step needs it.
+Before it, in this order: steps 6, 10 and 11. The rest waits. No new feature gets in unless a step needs it.
 
-**Only Raul can do:** the real CVs (step 3), the paid hosting and the lawyer (step 11), and finding the ten people.
-
-## Phase 1: make the core good
-
-### 3. Fix tailoring
-The biggest problem in the product. Measure first, then change.
-1. **Real cases:** at least 5 real CVs, most of them thin, against 10 real LinkedIn jobs. **Needs Raul:** the CVs, with their owners' consent. They stay out of git, in an ignored folder.
-2. **Measure on the production model.** The last numbers (15 of 70 bullets rewritten, on five pairs) came from a stand-in. Run a larger model too: this tells a prompt problem from a model problem.
-3. **A strong CV** can come back with no line changed. Decide whether that's right, and say so when it happens.
-
-**Done when:** Raul, reading them without knowing which pipeline wrote each, would send 8 of 10 with no more than small edits, and none has an invented fact.
+**Only Raul can do:** the paid hosting and the lawyer (step 11), and finding the ten people.
 
 ## Phase 2: find what they didn't think counted
 
@@ -53,7 +43,7 @@ Built: a username's public repositories, and others' they committed to, written 
 ## Phase 3: ready for strangers
 
 ### 10. Make the landing page true
-The claims were checked against the code. Left: the demos show real output from the production model (after step 3), not lines written by hand.
+The claims were checked against the code. Left: the demos show real output from the production model, not lines written by hand.
 
 ### 11. Launch checks
 - What one active person costs in AI calls, measured on ten people's real use: production has only Raul's so far.
@@ -71,7 +61,7 @@ The claims were checked against the code. Left: the demos show real output from 
 15. **What worked:** which resumes got interviews. Needs real applications first.
 16. **The application queue:** many jobs prepared at once, each approved by the user.
 17. **Be the answer** when someone asks an AI app or a search engine for a tool that tailors a resume to a job. On 2026-12-25 neither ChatGPT nor Claude named Rayume to someone who didn't have it connected.
-    - Raul posts, once step 3 is done: TabNews, Product Hunt, the MCP registry, and the authors of "best tools" lists.
+    - Raul posts: TabNews, Product Hunt, the MCP registry, and the authors of "best tools" lists.
     - Every template stays indexed: 7 of the first 11 clicks from Google landed on one (Search Console, 2026-12-25). Look again once there are a few hundred.
     - Once a month, logged out, ask ChatGPT, Claude, Gemini and Perplexity the same ten questions, in both languages, and count who names Rayume.
 
