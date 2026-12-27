@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from .config import settings
 from . import ai
 from .experience_refine import remove_new_contacts
-from .languages import VOICE, WORDS, first_person, language_of
+from .languages import VOICE, WORDS, language_of, voiced
 from .models import Experience, ExperienceType, JobPosting, User
 from .rewrite import judged, needs_of, rewrite
 from .schemas import ResumeContent, ResumeLanguage
@@ -476,7 +476,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     """
     # the user's own bullets, in the first person: they print as they are where a rewrite isn't worth it
     pt = language_of(" ".join(b for e in experiences for b in e.data.get("bullets", []))) == "pt-BR"
-    facts = {e.public_id: e.data | {"bullets": [first_person(b) if pt else b for b in e.data.get("bullets", [])]} for e in experiences}
+    facts = {e.public_id: e.data | {"bullets": [voiced(b, pt) for b in e.data.get("bullets", [])]} for e in experiences}
     master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in facts[e.public_id].items() if k != "soft_skills" and (k != "section" or v)}}
               for e in experiences]
     plan = job is not None and change is None  # a new resume for a job: choose first, then word each entry on its own
@@ -504,7 +504,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
 
     def worded(data: dict) -> tuple[list[tuple[list[int], list[str], str | None]], ai.Usage]:
         def allowed(texts: list[str], originals: list[str]) -> list[str] | None:
-            texts = [without_praise(first_person(t) if pt else t) for t in texts]
+            texts = [without_praise(voiced(t, pt)) for t in texts]
             said, was = " ".join(texts), " ".join(originals)
             if len(texts) > 1 and (len(was) <= 200 or min(map(len, texts)) < 60):  # padding, or a result cut off from its work
                 return None

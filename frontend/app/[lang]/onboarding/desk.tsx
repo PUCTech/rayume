@@ -181,7 +181,8 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     (c: ResumeContent, all: Experience[]) => {
       const { first: few, rest: others } = split(asks(all));
       setRest(others.map(entryQ));
-      const queue: Q[] = [...few.map(entryQ), ...(c.profile.address ? [] : [{ kind: "city" } as Q]), { kind: "missing", from: "cv" }];
+      const intro: Q[] = c.profile.summary ? [{ kind: "intro", was: c.profile.summary }] : [];
+      const queue: Q[] = [...intro, ...few.map(entryQ), ...(c.profile.address ? [] : [{ kind: "city" } as Q]), { kind: "missing", from: "cv" }];
       go({ view: "found", part: "questions", queue, at: 0 });
     },
     [go],
@@ -284,6 +285,11 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       if (picked) work(async () => void (await updateMe({ career_stage: picked[0] })));
     } else if (q.kind === "role") {
       if (words) work(async () => void (await updateMe({ target_role: words.slice(0, 100) })));
+    } else if (q.kind === "intro") {
+      work(async () => {
+        await updateMe({ summary: a.drop ? null : q.was });
+        await reload();
+      });
     } else if (q.kind === "city") {
       if (words)
         work(async () => {

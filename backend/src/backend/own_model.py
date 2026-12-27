@@ -12,7 +12,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from .experience_refine import remove_new_contacts
-from .languages import VOICE, first_person
+from .languages import VOICE, voiced
 from .models import JobPosting, User
 from .resume_tailor import (BULLETS, HEADLINE, INFLATION, SKILLS, SUMMARY, TRUTH, WORD, Bullet, closest, for_internship, new_field, newest_first,
                             recency, stems, unsupported, worth_it)
@@ -94,7 +94,7 @@ class Checked:
                 else:
                     self.problems.append(f"{where}[{n}]: {whose} has no bullet {line}; it has {len(mine)}, numbered from 0")
                 continue
-            text = self.text(f"{where}[{n}]", first_person(line) if pt else line, source or json.dumps(own, ensure_ascii=False), whose)
+            text = self.text(f"{where}[{n}]", voiced(line, pt), source or json.dumps(own, ensure_ascii=False), whose)
             original, ratio = closest(re.sub(r"</?b>", "", text), mine)
             if self.asked is not None and original and re.sub(r"</?b>", "", text) != original and not worth_it(text, original, ratio, self.asked):
                 self.kept.append(original)
@@ -145,7 +145,7 @@ class Checked:
 
 
 def in_voice(data: dict, pt: bool) -> dict:
-    return data | {"bullets": [first_person(b) if pt else b for b in data.get("bullets", [])]}
+    return data | {"bullets": [voiced(b, pt) for b in data.get("bullets", [])]}
 
 
 def write(user: User, master: Master, profile: dict, language: str, job: JobPosting | None, headline: str | None, summary: str | None,

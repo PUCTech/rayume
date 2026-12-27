@@ -96,6 +96,26 @@ for (const width of [390, 1440])
     await expect(page.getByRole("textbox", { name: "The role you want" })).toHaveValue("Junior back-end developer");
   });
 
+test("a CV that opens with an introduction gets asked whether resumes should", async ({ page }) => {
+  await signUp(page);
+  await pasteCv(page, CV);
+  await aboutYou(page);
+  await page.getByRole("button", { name: /^Answer \d questions$/ }).click({ timeout: 30_000 });
+  const ask = "Your CV opens with an introduction. Should your resumes too?";
+  await h(page, ask);
+  await expect(page.getByText("Student who builds web apps.").first()).toBeVisible();
+  const saved = () => page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH");
+  let sent = saved();
+  await page.getByRole("radio", { name: "Leave it out" }).click();
+  expect((await (await sent).json()).summary).toBeNull();
+  // a change of mind puts their own words back
+  await page.getByRole("button", { name: "Back" }).click();
+  await h(page, ask);
+  sent = saved();
+  await page.getByRole("radio", { name: "Open with a summary" }).click();
+  expect((await (await sent).json()).summary).toBe("Student who builds web apps.");
+});
+
 test("someone with no CV gets a resume from what they tap and tell", async ({ page }) => {
   await signUp(page);
   await page.getByRole("button", { name: "I don't have a CV yet" }).click();

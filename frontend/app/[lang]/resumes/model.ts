@@ -84,7 +84,7 @@ export function buildBody(c: ResumeContent, empty = true): string {
   const p = c.profile;
   const items = [...(p.address ? [t(p.address)] : []), `\\underline{${esc(p.email)}}`, ...(p.phone ? [`\\underline{${esc(p.phone)}}`] : []), ...p.links.map((l) => `\\underline{${t(l.label)}}`)];
   const lines = [`\\resheader{${t(p.name)}}{${items.join(" $\\bullet$\n")}}`];
-  if (p.summary) lines.push(`\\par ${t(p.summary)}`);
+  if (p.summary) lines.push("\\ressection{Summary}", `\\par ${t(p.summary)}`);
   for (const { title, type, list: own } of groupsOf(c)) {
     if ((type === "volunteering" || !empty) && !own.length) continue;
     lines.push(`\\ressection{${t(title)}}`);
@@ -217,9 +217,14 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
   const ids = (id: string, n: number) => Array.from({ length: n }, (_, k) => `${id}-${k}`);
 
   let skillsShown: { label: string; items: string[] }[] | null = null;
+  let about: string | null = null;
   for (const s of out) {
     const section = groups.find((g) => fromTex(t(g.title)) === s.title);
     if (s.title === "Contact") continue;
+    if (s.title === "Summary") {
+      about = s.groups.flatMap((g) => g.fields.map(run)).join(" ") || null;
+      continue;
+    }
     if (s.title === "Technical Skills") {
       skillsShown = s.groups.map((g) => {
         const [label, values] = g.fields.length > 1 ? [run(g.fields[0]), run(g.fields.at(-1)!)] : ["", run(g.fields[0] ?? { key: "", was: "" })];
@@ -272,14 +277,14 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
   // what the tailoring did goes along, spaced as the lines above are, or its lines wouldn't be found among them (edits.ts)
   // the setup is saved with the version; LaTeX written by hand (base.tex) isn't: the page is the template's again
   const setup = { font: doc.setup?.font || null, size: doc.setup?.size || null, margin: doc.setup?.margin || null };
-  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, ...(skills?.length ? { skills } : {}), ...(base.education_first ? { education_first: true } : {}), setup, ...(base.language ? { language: base.language } : {}), ...(base.rewrites?.length ? { rewrites: base.rewrites.map((r) => ({ ...r, now: r.now.map(tidy), was: r.was.map(tidy) })) } : {}), ...(base.left_out?.length ? { left_out: base.left_out.map((e) => ({ ...e, bullets: e.bullets.map(tidy) })) } : {}) }, keys };
+  return { content: { profile: { ...profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), summary: about }, entries, ...(skills?.length ? { skills } : {}), ...(base.education_first ? { education_first: true } : {}), setup, ...(base.language ? { language: base.language } : {}), ...(base.rewrites?.length ? { rewrites: base.rewrites.map((r) => ({ ...r, now: r.now.map(tidy), was: r.was.map(tidy) })) } : {}), ...(base.left_out?.length ? { left_out: base.left_out.map((e) => ({ ...e, bullets: e.bullets.map(tidy) })) } : {}) }, keys };
 }
 
 // The header: the name, then the city, then the underlined texts (the email, the phone and the links, each
-// with the address the document keeps for it), then the summary.
+// with the address the document keeps for it).
 function profileOf(base: ResumeContent, fields: Field[], run: (f: Field) => string, doc: Doc) {
   const p = base.profile;
-  const next = { ...p, address: null as string | null, phone: null as string | null, summary: null as string | null, links: [] as Link[] };
+  const next = { ...p, address: null as string | null, phone: null as string | null, links: [] as Link[] };
   let seenLink = false;
   fields.forEach((f, k) => {
     const v = run(f);
@@ -293,7 +298,6 @@ function profileOf(base: ResumeContent, fields: Field[], run: (f: Field) => stri
         if (v && url) next.links.push({ label: v.slice(0, 40), url });
       }
     } else if (!seenLink) next.address = v || null;
-    else next.summary = v || null;
   });
   return next;
 }

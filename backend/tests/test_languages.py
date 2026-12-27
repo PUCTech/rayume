@@ -5,7 +5,7 @@ import json
 import pytest
 from sqlalchemy import select
 
-from backend.languages import first_person, language_of, typed_in
+from backend.languages import first_person, language_of, typed_in, voiced
 from backend.models import Experience, MasterText
 from backend import translate
 from backend.translate import faithful
@@ -276,9 +276,18 @@ def test_a_spoken_language_reads_in_the_resumes_language(skill, language, out):
     ("Construiu a API, fez o deploy e alcançou 50 alunos", "Construí a API, fiz o deploy e alcancei 50 alunos"),
     ("Atuou com Python ou C no seu time", "Atuei com Python ou C no seu time"), ("Entregou", "Entreguei"),
     ("Desenvolvi a API", "Desenvolvi a API"), ("Foi utilizada por 50 alunos", "Foi utilizada por 50 alunos"), ("Pesquisa e design", "Pesquisa e design"), ("", ""),
+    ("Apoia iniciativas de negócios", "Apoio iniciativas de negócios"),
 ])
 def test_a_portuguese_bullet_is_in_the_first_person(bullet, out):
     assert first_person(bullet) == out
+
+
+@pytest.mark.parametrize(("bullet", "out"), [
+    ("Co-founds a league that teaches", "Co-founded a league that teaches"), ("Leads initiatives", "Lead initiatives"),
+    ("Built an API", "Built an API"), ("Builds and tests run on every push", "Builds and tests run on every push"), ("", ""),
+])
+def test_an_english_bullet_drops_the_third_person(bullet, out):
+    assert voiced(bullet, pt=False) == out
 
 
 def test_a_sections_name_is_translated_once_and_a_correction_keeps_it(client, db, world, model):
