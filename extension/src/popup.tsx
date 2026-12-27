@@ -113,6 +113,9 @@ export function Popup() {
       chrome.tabs.onActivated.addListener(onActivated);
     }
     window.addEventListener("focus", back);
+    // the worker found another account signed in (or none): who's here has changed
+    const onSession = (changes: Record<string, chrome.storage.StorageChange>) => void (changes.session && !changes.session.newValue && who());
+    chrome.storage.session.onChanged.addListener(onSession);
     void chrome.storage.session.get("session").then((all) => {
       const last = all.session as Session | undefined;
       if (!last || out.current) return;
@@ -124,6 +127,7 @@ export function Popup() {
     return () => {
       run++;
       window.removeEventListener("focus", back);
+      chrome.storage.session.onChanged.removeListener(onSession);
       chrome.tabs.onUpdated.removeListener(onUpdated);
       chrome.tabs.onActivated.removeListener(onActivated);
     };
@@ -176,7 +180,7 @@ export function Popup() {
         ) : !signedIn ? (
           <SignedOut job={shown} />
         ) : (
-          <Flow key={key} job={shown} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
+          <Flow key={`${me?.public_id} ${key}`} job={shown} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
         )}
         <Footer page={shown?.url} lang={me?.language ?? guessLang()} />
       </main>

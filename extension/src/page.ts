@@ -44,8 +44,10 @@ async function check() {
 // shows (LinkedIn only), never another one in the list; null means no score (signed out, failed, not LinkedIn).
 async function fit(pill: HTMLElement) {
   const reply = (await ask({ type: "fit" }).catch(() => null)) as FitReply;
+  scores = reply?.scores ?? {};
+  // drawn again from these: the account may have changed since the last ones
+  document.querySelectorAll("rayume-fit").forEach((b) => b.remove());
   if (!reply) return;
-  scores = reply.scores;
   fitName = reply.name;
   if (reply.score !== null && shown === pill && words) words.data = `${reply.score}/100 · ${words.data}`;
   badges();
