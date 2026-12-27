@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     ai_model: str = "anthropic/claude-haiku-5.5"
+    # the GitHub import: it reads the most code, so the cheapest by input. AI_MODEL takes over when no host of it answers
+    github_model: str = "deepseek/deepseek-v4.1-flash-1214"
     # the job fit score (job_fit.py): an OpenRouter Decisions model, which answers typed questions, never text
     decision_model: str = "liquid/d1.3-ultra"
     # the landing FAQ's public "ask a question" box (routers/faq.py): small and cheap, since anyone can call it

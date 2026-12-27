@@ -61,7 +61,7 @@ def generate(*, system: str, contents: str | list, schema: dict, max_tokens: int
              model: str | None = None, effort: str = "low", turns: Sequence[dict] = (),
              tools: Sequence[dict] = ()) -> tuple[str | None, Usage, list[dict]]:
     """The model's JSON text, what the call used and the pages its tools cite. `contents` is the user message: text, or OpenAI-style content parts
-    (an image); `turns` are the messages before it, in a conversation; `model` overrides AI_MODEL. `max_tokens` caps the answer; `effort` is how hard the model thinks first ("none" to
+    (an image); `turns` are the messages before it, in a conversation; `model` goes ahead of AI_MODEL, which is left as its fallback. `max_tokens` caps the answer; `effort` is how hard the model thinks first ("none" to
     not think at all). `tools` are ones OpenRouter runs itself; an answer that used none of them is asked for again, then a
     ValueError, since the model made it up. HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
     body = {
@@ -74,6 +74,8 @@ def generate(*, system: str, contents: str | list, schema: dict, max_tokens: int
         "reasoning": {"effort": effort},
         "max_tokens": max_tokens if effort == "none" else max_tokens + THINKING_TOKENS,
     }
+    if model and model != settings.ai_model:
+        body["models"] = [settings.ai_model]  # tried when every host of the first is down or refuses
     if tools:
         body["tools"] = list(tools)
     data = _complete(body, timeout_s)

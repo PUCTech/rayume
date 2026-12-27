@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import experience_import, experience_refine, github_import
 from ..ai_calls import ai_call
 from ..caps import check_room
+from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
@@ -113,7 +114,7 @@ def read_github(body: GitHubImport, user: CurrentUser, db: Session = Depends(get
         raise HTTPException(404, "github_user_not_found")
     proposals = []
     if found.repositories:
-        with ai_call(db, user, "import", "import_failed") as call:
+        with ai_call(db, user, "import", "import_failed", settings.github_model) as call:
             proposals, usage, stripped = github_import.write(found, entries, language)
             call.used(usage, stripped)
     return GitHubImportOut(username=body.username, proposals=proposals, known=found.known, skipped=found.skipped, bare=found.bare, unread=found.unread)
