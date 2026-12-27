@@ -31,9 +31,20 @@ async function refresh(): Promise<string> {
     }
     const body = (await res.json()) as { access_token: string; expires_in: number };
     await chrome.storage.session.set({ token: { access: body.access_token, exp: Date.now() + body.expires_in * 1000 } });
+    // someone else signed in on the site since (or 0.9.2 kept no record): nothing of the last account stays here
+    const { account } = (await chrome.storage.local.get("account")) as { account?: string };
+    const now = accountOf(body.access_token);
+    if (account !== now) {
+      await chrome.storage.local.set({ account: now });
+      await chrome.storage.session.remove(["lang", "session"]); // an open panel sees the session go and asks again
+      await forgetJobs();
+    }
     return body.access_token;
   });
 }
+
+// the token's `sub` is the account's public_id
+const accountOf = (token: string): string => JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub;
 
 async function accessToken(): Promise<string> {
   const { token } = (await chrome.storage.session.get("token")) as { token?: Token };
@@ -56,15 +67,10 @@ async function api<T>(path: string, init: RequestInit = {}, retry = true): Promi
 }
 
 // ---- state ----
-// Who's signed in, cached beside the token. A job's entry belongs to one account: read() ignores another's, and write()
-// starts it over, so switching accounts on one browser never shows or reuses someone else's jobs and resumes.
-async function whoami(): Promise<string> {
-  const { user } = (await chrome.storage.session.get("user")) as { user?: string };
-  if (user) return user;
-  const me = await api<Me>("/me");
-  await chrome.storage.session.set({ user: me.public_id });
-  return me.public_id;
-}
+// Who's signed in, read from the token itself: a copy kept beside it outlived a deleted account. A job's entry belongs
+// to one account: read() ignores another's, and write() starts it over, so switching accounts on one browser never
+// shows or reuses someone else's jobs and resumes.
+const whoami = async () => accountOf(await accessToken());
 // the account's language, cached by the session command; what the worker writes for the popup is in it
 async function words() {
   const { lang } = (await chrome.storage.session.get("lang")) as { lang?: Lang };
@@ -120,10 +126,17 @@ chrome.tabs.onUpdated.addListener((_id, change, tab) => void ((change.url || cha
 chrome.tabs.onActivated.addListener(({ tabId }) => void chrome.tabs.get(tabId).then((t) => fitPanel(t, true)).catch(() => undefined));
 // a change on the site reaches the pill with the next job page; at most one GET /me a minute for it
 let freshened = 0;
+let fresh: Promise<void> | undefined;
 function freshen() {
-  if (Date.now() - freshened < 60_000) return;
+  if (fresh && Date.now() - freshened < 60_000) return fresh;
   freshened = Date.now();
-  api<Me>("/me").then((me) => remember(me.preferences), () => undefined);
+  return (fresh = api<Me>("/me").then(
+    async (me) => {
+      await chrome.storage.session.set({ lang: me.language });
+      await remember(me.preferences);
+    },
+    () => undefined,
+  ));
 }
 
 // A finished job while the popup is closed: a tick (or ! when it failed) on the toolbar icon. The popup clears it.
@@ -282,6 +295,7 @@ async function readOpenJob(tabId: number): Promise<Job | null> {
 }
 async function fitReply(tabId: number) {
   if (!(await prefs()).page_button) return null;
+  await freshen(); // a token whose account was deleted or signed out is only found out by asking the API
   try {
     await accessToken(); // signed out: no score and no badges
   } catch {
@@ -502,7 +516,7 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
     switch (command.type) {
       case "page": {
         const picked = await prefs();
-        freshen();
+        void freshen();
         if (!picked.page_button) return null;
         const [read] = await chrome.scripting.executeScript({ target: { tabId: sender.tab!.id! }, func: capture }).catch(() => []);
         const known = read?.result && (await readQuietly(keyFor(read.result as Job)));
@@ -526,7 +540,7 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
         return accessToken().then(
           () => Promise.all([api<Me>("/me"), api<unknown[]>("/experiences")]).then(
             async ([me, list]) => {
-              await chrome.storage.session.set({ user: me.public_id, lang: me.language }); // the site may have switched accounts since
+              await chrome.storage.session.set({ lang: me.language });
               await remember(me.preferences);
               const session: Session = { signedIn: true, hasExperience: list.length > 0, me };
               await chrome.storage.session.set({ session });
@@ -542,7 +556,7 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
       case "logout":
         // the site's session too: the extension has none of its own (it signs in with the site's refresh cookie)
         await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => undefined);
-        await chrome.storage.session.remove(["token", "user", "lang", "session"]);
+        await chrome.storage.session.remove(["token", "lang", "session"]);
         await forgetJobs();
         await remember();
         return null;
