@@ -387,9 +387,10 @@ export async function updateMe(patch: MePatch) {
 // --- the Master Resume: your profile and experiences, as a resume's content
 
 export type Master = { content: ResumeContent; ids: string[] };
+// the summary only when they want resumes to open with one (Settings, Personal information)
 export const masterOf = (u: User, list: Experience[]): Master => ({
   content: {
-    profile: { name: u.name, profession: u.profession, summary: u.summary, email: u.email, phone: u.phone, address: u.address, links: u.links },
+    profile: { name: u.name, profession: u.profession, summary: u.preferences?.summary === false ? null : u.summary, email: u.email, phone: u.phone, address: u.address, links: u.links },
     entries: list.map((e) => ({ type: e.type, ...e.data })),
     // its entries' language, not the app's: an English CV in a pt-BR account prints English headings
     language: u.written_in,

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { logIn, logSize, open, resetCode, signUp } from "./helpers";
+import { logIn, logSize, onboard, open, resetCode, signUp } from "./helpers";
 import { api } from "./stack";
 
 // Settings → Account and data (docs/design/SYSTEM.md, Settings): a row per topic, each its own page
@@ -141,4 +141,19 @@ test("the download of your data has every version of a resume, and the chats", a
   expect(data.resumes[0].versions[0].content.profile.summary).toBe("A second version");
   expect(data.chats[0].messages[0].text).toBe("I ran the robotics club");
   expect(data.devices).toHaveLength(1);
+});
+
+test("new resumes open with a summary only while the switch is on, and the text stays", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/settings/profile");
+  const text = page.getByRole("textbox", { name: "About you" });
+  const opens = page.getByRole("switch", { name: "Open new resumes with a summary" });
+  await expect(text).toHaveValue("Student who builds web apps.");
+  await expect(opens).toBeChecked();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH");
+  await opens.click();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(opens).not.toBeChecked();
+  await expect(text).toHaveValue("Student who builds web apps.");
 });

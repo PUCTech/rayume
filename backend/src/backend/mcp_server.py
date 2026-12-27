@@ -1332,7 +1332,7 @@ async def edit_resume(
         old = current.content
         before = ResumeContent.model_validate(old)
         rows = _in_language(u, db, before.language)
-        profile = {"profession": u.profession, "summary": u.summary, "skills": [translate.skill_in(s, before.language) for s in u.skills]}
+        profile = {**translate.profile_of(u), "skills": [translate.skill_in(s, before.language) for s in u.skills]}
         content, checked = own_model.edit(u, translate.Master(before.language, rows, profile), profile, before.model_dump(mode="json"),
                                           current.document.job_posting, headline, summary, entries, add_entries, skills)
         _refuse(checked.problems)
@@ -1585,7 +1585,7 @@ def _in_language(u: User, db: Session, language: str | None) -> list[translate.E
 def _master(u: User, db: Session, resume: ResumeContent) -> tuple[ResumeContent, dict[tuple, str]]:
     """The Master Resume as a resume in this one's language and style: the profile and every experience, in the user's
     order. And each entry's experience_id, by entry_key."""
-    rows, words = _in_language(u, db, resume.language), {"profession": u.profession, "summary": u.summary}
+    rows, words = _in_language(u, db, resume.language), translate.profile_of(u)
     if resume.language in LANGUAGES:
         row = translate.stored(db, u, resume.language).get(translate.PROFILE)
         words |= row.data if translate.usable(row, translate.profile_of(u)) else {}

@@ -40,7 +40,7 @@ export type User = {
   google_connected: boolean;
   linkedin_connected: boolean;
 };
-export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null; usage_events: boolean | null; reminder_emails: boolean; bell_seen_at: string | null };
+export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; summary: boolean; past_jobs_until: string | null; usage_events: boolean | null; reminder_emails: boolean; bell_seen_at: string | null };
 export type CareerStage = "student" | "graduating" | "junior" | "experienced";
 type Session = { access_token: string; expires_in: number; user: User; restored?: boolean };
 export const restoredKey = "rayume:restored";

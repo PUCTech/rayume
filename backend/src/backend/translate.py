@@ -20,7 +20,7 @@ from .dependencies import lock_user
 from .experience_refine import remove_new_contacts
 from .languages import LANGUAGES, language_of, master_language, supported
 from .models import Experience, ExperienceType, MasterText, User
-from .resume_tailor import NUMBER
+from .resume_tailor import NUMBER, profile_of
 
 NAMES = {"en": "English", "pt-BR": "Brazilian Portuguese"}
 INSTRUCTION = (
@@ -77,10 +77,6 @@ def words_of(data: dict) -> Words:
     # a section only when there is one, so the hash of an entry without it is what it was before sections had names
     return ({k: data.get(k) for k in TEXTS} | {k: data.get(k) or [] for k in LISTS}
             | ({"section": data["section"]} if data.get("section") else {}))
-
-
-def profile_of(user: User) -> Words:
-    return {"profession": user.profession, "summary": user.summary}
 
 
 # spoken languages and their levels, as CVs write them. A fixed list, not the model: a level is a fact

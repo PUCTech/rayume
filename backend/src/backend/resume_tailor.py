@@ -251,6 +251,11 @@ def without_praise(bullet: str) -> str:
     return bullet if len(short) < 30 or any(w.lower() not in INFLATION for w in unsupported(bullet, short)) else short
 
 
+def profile_of(user: User) -> dict:
+    """The profile's words as resumes use them: no summary when they turned it off in Settings."""
+    return {"profession": user.profession, "summary": user.summary if (user.preferences or {}).get("summary", True) else None}
+
+
 def with_facts(summary: list[str], own: str, resume: str) -> str:
     """The rewritten summary's sentences, with the person's own put back where it holds a fact the resume would lose: how
     many years they have, which has to be said here, or a name `resume` says nowhere. Their opening takes the new one's place."""
@@ -481,7 +486,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
               for e in experiences]
     plan = job is not None and change is None  # a new resume for a job: choose first, then word each entry on its own
     offered = [e | {"bullets": dict(enumerate(e.get("bullets", [])))} for e in master] if plan else master
-    profile = profile or {"profession": user.profession, "summary": user.summary, "skills": user.skills}
+    profile = profile or {**profile_of(user), "skills": user.skills}
     contents = (f"<profile>{escape(json.dumps(profile, ensure_ascii=False))}</profile>"
                 f"<master_resume>{escape(json.dumps(offered, ensure_ascii=False))}</master_resume>")
     if job is not None:
