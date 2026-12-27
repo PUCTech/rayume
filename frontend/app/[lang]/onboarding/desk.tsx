@@ -8,7 +8,7 @@ import { Check, CircleNotch } from "@/components/icons";
 import { buttonClass } from "@/components/site";
 import type { ResumeContent } from "@/lib/api";
 import type { Link as Address } from "@/lib/auth";
-import { caps, deleteExperience, importCv, listExperiences, refineExperience, updateExperience, type Experience } from "@/lib/experiences";
+import { caps, deleteExperience, importCv, listExperiences, refineExperience, updateExperience, type Experience, type GitHubRead } from "@/lib/experiences";
 import { copy, type Lang } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
 import { stages } from "../career";
@@ -17,8 +17,8 @@ import { LangSwitch } from "../lang-switch";
 import { Mark } from "../logo";
 import { master } from "../resumes/data";
 import { loadedMe, loadMaster, updateMe } from "../resumes/store";
-import { GitHub } from "../(auth)/form";
 import { GitHubImport } from "../settings/experience/github";
+import { repoOf, sameProject } from "../settings/experience/same";
 import { templateOf, templates } from "../templates/data";
 import { source } from "../templates/mine";
 import { asks, split, withAnswers } from "./ask";
@@ -28,7 +28,7 @@ import { fitted } from "./fit";
 import { Fan, FullSize, Mini, Paper, tplName, type Made } from "./paper";
 import { choices, keyOf, nameOf, pastName, starts, type Past, type Q } from "./questions";
 import { explain } from "./shell";
-import { Frame, noAnswer, Question, Start, type Answer, type Dates } from "./steps";
+import { Frame, HubState, noAnswer, Question, Start, type Answer, type Dates, type Doc, type Hub } from "./steps";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "./store";
 
 const text = copy({
@@ -40,6 +40,7 @@ const text = copy({
     left: (n: number) => (n === 1 ? "Last one" : `${n} left`),
     phases: ["Reading your CV", "Finding your jobs, projects and schools", "Pulling out your skills", "Setting it on the page"],
     readingHint: "It takes a few seconds.",
+    readingAfter: "It starts as soon as your GitHub is read, which takes up to a minute.",
     rewriting: (to: string) => `Writing it in ${to}`,
     found: (n: number) => (n === 1 ? "Found one thing, and it's already a resume" : `Found ${n} things, and it's already a resume`),
     more: (n: number) => (n === 1 ? "and 1 more" : `and ${n} more`),
@@ -71,6 +72,7 @@ const text = copy({
     left: (n: number) => (n === 1 ? "Última" : `Faltam ${n}`),
     phases: ["Lendo seu CV", "Encontrando seus empregos, projetos e estudos", "Separando suas habilidades", "Colocando na página"],
     readingHint: "Leva alguns segundos.",
+    readingAfter: "Começa assim que seu GitHub for lido, o que leva até um minuto.",
     rewriting: (to: string) => `Escrevendo em ${to}`,
     found: (n: number) => (n === 1 ? "Encontrei uma coisa, e já virou currículo" : `Encontrei ${n} coisas, e já virou currículo`),
     more: (n: number) => `e mais ${n}`,
@@ -123,8 +125,11 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   const [rest, setRest] = useState<Q[]>([]);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [reading, setReading] = useState("");
-  // what a CV said when it couldn't be read, so trying again doesn't mean writing it again
-  const [unread, setUnread] = useState("");
+  // what they hand over on the first card stays there, so going back or trying again never means doing it again
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [words, setWords] = useState("");
+  const [hubState, setHubState] = useState<Hub>("");
+  const [hubName, setHubName] = useState("");
   const [phase, setPhase] = useState(0);
   const [rewriting, setRewriting] = useState(false);
   const [problem, setProblem] = useState("");
@@ -197,6 +202,15 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     showFound(m.content, all);
   };
   const importing = useRef(false);
+  // the API runs one AI call a person at a time: whatever comes after waits for it instead of being refused
+  const onRead = (read: Promise<GitHubRead>) => {
+    setHubState("reading");
+    const done = read.then(
+      (got) => setHubState(got.proposals.length ? "ready" : "none"),
+      () => setHubState("failed"),
+    );
+    jobs.current = jobs.current.then(() => done);
+  };
 
   const aboutYou = (): Q[] => {
     const me = loadedMe();
@@ -213,6 +227,13 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     go({ view: "ask", part: "before", queue: [{ kind: "links" }, ...aboutYou()], at: 0 });
   };
 
+  const next = () => {
+    const said = words.trim();
+    const cv = [doc?.text.slice(0, Math.max(0, MAX_CHARS - said.length - 2)), said].filter(Boolean).join("\n\n").slice(0, MAX_CHARS);
+    const given = linksIn(cv);
+    askLinks(cv, hubName && !given.some((l) => siteOf(l.url) === "GitHub") ? [...given, { label: "GitHub", url: `https://github.com/${hubName}` }] : given);
+  };
+
   const readCv = async (words: string, into?: Lang) => {
     const cv = words.slice(0, MAX_CHARS);
     importing.current = true;
@@ -221,25 +242,26 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     setPhase(0);
     setBegan(true);
     if (into) go({ view: "reading", part: "before", queue: [], at: 0 });
+    await jobs.current; // their links are in first: the CV's fill only an empty list
     const ticking = setInterval(() => setPhase((p) => Math.min(p + 1, t.phases.length - 1)), 2600);
     try {
-      await jobs.current; // their links are in first: the CV's fill only an empty list
       const out = await importCv(cv, into);
+      // a project they already took from GitHub is on the page
+      const twice = out.experiences.filter((e) => list?.some((x) => repoOf(x) && sameProject(x, e)));
+      await Promise.all(twice.map((e) => deleteExperience(e.public_id)));
       if (into && out.experiences.length) await Promise.all(first.current.made.map(deleteExperience));
       const { content: c, all } = await reload();
       if (!all.length) {
-        setUnread(cv);
         setProblem(t.stillEmpty);
         return go({ view: "start", queue: [], at: 0 });
       }
       const from = !into && c.language && base(c.language) !== base(lang) ? c.language : null;
-      first.current = { cv, made: out.experiences.map((e) => e.public_id), filled: out.profile, from };
+      first.current = { cv, made: out.experiences.filter((e) => !twice.includes(e)).map((e) => e.public_id), filled: out.profile, from };
       importing.current = false;
       if (now.current.view === "reading") await afterReading();
     } catch (e) {
       const why = explain(e);
       if (into) throw e;
-      setUnread(cv);
       setProblem(why === "empty" ? t.stillEmpty : why);
       go({ view: "start", queue: [], at: 0 });
     } finally {
@@ -363,11 +385,8 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     if (part === "before") return importing.current ? go({ view: "reading" }) : void afterReading().catch((e) => (setProblem(explain(e)), go({ view: "start" })));
     go({ view: "finish", queue: next });
   };
-  const toStart = () => {
-    setUnread(held);
-    go({ view: "start", queue: [], at: 0, way: -1 });
-  };
-  const back = flow.at > 0 ? () => go({ at: flow.at - 1, way: -1 }) : flow.part === "before" ? (began || entries ? undefined : toStart) : flow.part === "questions" && entries > 0 ? () => go({ view: "found", way: -1 }) : undefined;
+  const toStart = () => go({ view: "start", queue: [], at: 0, way: -1 });
+  const back = flow.at > 0 ? () => go({ at: flow.at - 1, way: -1 }) : flow.part === "before" ? (began ? undefined : toStart) : flow.part === "questions" && entries > 0 ? () => go({ view: "found", way: -1 }) : undefined;
 
   const nothing = () => {
     setProblem("");
@@ -567,13 +586,13 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   );
 
   // a CV that came in shows on the page while it waits, so nobody wonders whether it did
-  const waiting = !!held && !began && flow.view === "ask";
+  const waiting = flow.view === "start" ? (doc?.text ?? "") : flow.view === "ask" && !began ? held : "";
   let card: ReactNode;
-  if (q) card = <Question q={q} saved={answers[keyOf(q)] ?? noAnswer} held={waiting} stage={stages(lang).find(([, name]) => name === answers.stage?.picks[0])?.[0] ?? loadedMe()?.career_stage ?? undefined} onAnswer={onAnswer} onBack={back} aside={mini} />;
-  else if (flow.view === "start") card = <Start over={over} kept={unread} onText={(words) => askLinks(words.slice(0, MAX_CHARS), linksIn(words))} onGitHub={() => setGithub(true)} onNothing={nothing} problem={problem} />;
+  if (q) card = <Question q={q} saved={answers[keyOf(q)] ?? noAnswer} held={!!waiting} stage={stages(lang).find(([, name]) => name === answers.stage?.picks[0])?.[0] ?? loadedMe()?.career_stage ?? undefined} onAnswer={onAnswer} onBack={back} aside={mini} />;
+  else if (flow.view === "start") card = <Start over={over} doc={doc} words={words} hub={hubState} ready={!!doc || !!words.trim() || entries > 0} onDoc={(d) => (setProblem(""), setDoc(d))} onWords={setWords} onGitHub={() => setGithub(true)} onNothing={nothing} onNext={next} problem={problem} />;
   else if (flow.view === "reading")
     card = (
-      <Frame title={rewriting ? t.rewriting(nameIn(lang, lang)) : t.phases[0]} hint={t.readingHint}>
+      <Frame title={rewriting ? t.rewriting(nameIn(lang, lang)) : t.phases[0]} hint={hubState === "reading" ? t.readingAfter : t.readingHint}>
         <ul className="grid gap-3.5">
           {t.phases.map((p, i) => (
             <li key={p} aria-current={i === phase ? "step" : undefined} className={`flex items-center gap-3 text-[15px] transition-colors duration-500 ${i <= phase ? "text-ink" : "text-ink/45"}`}>
@@ -613,10 +632,9 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
           ))}
           {entries > 7 && <li className="pl-8 text-[14px] text-ink/70">{t.more(entries - 7)}</li>}
         </ul>
-        {hub && !list!.some((e) => e.raw_text.startsWith("https://github.com/")) && (
+        {(hubState === "reading" || hubState === "ready" || (hub && !list!.some(repoOf))) && (
           <button type="button" onClick={() => setGithub(true)} className={buttonClass({ variant: "secondary", className: "gap-2 lg:mt-6" })}>
-            <GitHub />
-            {t.projects}
+            <HubState hub={hubState}>{t.projects}</HubState>
           </button>
         )}
       </Frame>
@@ -710,7 +728,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
             empty={!entries}
             broke={broke}
             over={over}
-            reading={reading || (waiting ? held : "")}
+            reading={reading || waiting}
             working={stale || !!reading || pending > 0 || saving === "writing"}
             note={note}
             done={saving === "done" ? master.id : ""}
@@ -726,11 +744,15 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       <GitHubImport
         open={github}
         username={hub ? address(hub.url) : ""}
+        have={list ?? []}
         onClose={() => setGithub(false)}
+        onRead={onRead}
         onAdded={(name) => {
           setProblem("");
+          setHubState("added");
+          setHubName(name);
           reload().then(
-            ({ content: c, all }) => (now.current.view === "found" ? showFound(c, all) : askLinks("", [{ label: "GitHub", url: `https://github.com/${name}` }])),
+            ({ content: c, all }) => now.current.view === "found" && showFound(c, all),
             (e) => setProblem(explain(e)),
           );
         }}

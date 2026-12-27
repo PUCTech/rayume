@@ -51,7 +51,7 @@ export async function noLinks(page: Page) {
 export async function pasteCv(page: Page, cv: string) {
   await page.getByRole("button", { name: "Paste it or say it" }).click();
   await page.getByRole("textbox", { name: "Paste it or say it" }).fill(cv);
-  await page.getByRole("button", { name: "Read it" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await noLinks(page);
 }
 

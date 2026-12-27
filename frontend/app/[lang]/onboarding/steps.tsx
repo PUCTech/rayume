@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowSquareOut, Check, CircleNotch, FileArrowUp, FileText, LinkSimple, Plus, NotePencil } from "@/components/icons";
+import { ArrowLeft, ArrowSquareOut, Check, CircleNotch, FileArrowUp, FileText, LinkSimple, Plus, NotePencil, X } from "@/components/icons";
 import { buttonClass } from "@/components/site";
 import { copy, type Lang } from "@/lib/i18n";
 import type { CareerStage, Link } from "@/lib/auth";
@@ -27,16 +27,18 @@ const text = copy({
     add: "Add your CV",
     kinds: "PDF, Lattes or text file",
     opening: "Opening your file",
+    isIn: "Your CV is in. Add anything else below, then continue.",
+    replace: "Replace",
+    remove: "Remove this file",
     linkedin: "I have LinkedIn",
     linkedinHow: ["Open your profile on a computer", "Under your name, open More or Resources", "Pick Save to PDF, then drop the file above"],
     linkedinOpen: "Open my profile",
     lattes: "I have a Lattes",
     lattesHow: ["Open your Lattes on a computer", "At the top right, click XML to download it", "Drop the .zip file above, without unzipping it"],
     lattesOpen: "Find my Lattes",
-    github: "I have projects on GitHub",
+    github: { "": "I have projects on GitHub", reading: "Reading your GitHub", ready: "Choose which GitHub projects to add", none: "Nothing new on your GitHub", failed: "Your GitHub wasn't read. Try again", added: "GitHub projects added" },
     paste: "Paste it or say it",
     pasteHint: "Your old CV, or a few lines: where you study, what you built, any job",
-    read: "Read it",
     nothing: "I don't have a CV yet",
     links: "Where can people find you?",
     linksHint: "These go at the top of your resume. Leave empty any you don't have.",
@@ -91,16 +93,18 @@ const text = copy({
     add: "Adicionar meu CV",
     kinds: "PDF, Lattes ou arquivo de texto",
     opening: "Abrindo seu arquivo",
+    isIn: "Seu CV chegou. Junte o que mais quiser abaixo e continue.",
+    replace: "Trocar",
+    remove: "Tirar este arquivo",
     linkedin: "Tenho LinkedIn",
     linkedinHow: ["Abra seu perfil num computador", "Embaixo do seu nome, abra Mais ou Recursos", "Escolha Salvar como PDF e solte o arquivo ali em cima"],
     linkedinOpen: "Abrir meu perfil",
     lattes: "Tenho Lattes",
     lattesHow: ["Abra seu Lattes num computador", "No canto superior direito, clique em XML para baixar", "Solte o arquivo .zip ali em cima, sem descompactar"],
     lattesOpen: "Achar meu Lattes",
-    github: "Tenho projetos no GitHub",
+    github: { "": "Tenho projetos no GitHub", reading: "Lendo seu GitHub", ready: "Escolher quais projetos do GitHub entram", none: "Nada novo no seu GitHub", failed: "Não deu para ler seu GitHub. Tente de novo", added: "Projetos do GitHub adicionados" },
     paste: "Quero colar ou falar",
     pasteHint: "Seu CV antigo, ou algumas linhas: onde você estuda, o que construiu, algum emprego",
-    read: "Ler",
     nothing: "Ainda não tenho CV",
     links: "Onde as pessoas encontram você?",
     linksHint: "Vão no topo do seu currículo. Deixe vazio o que você não tiver.",
@@ -226,21 +230,37 @@ export function Frame({ title, hint, children, foot, onBack, aside }: { title: s
   );
 }
 
-export function Start({ over, kept, onText, onGitHub, onNothing, problem }: { over: boolean; kept: string; onText: (words: string) => void; onGitHub: () => void; onNothing: () => void; problem: string }) {
+export type Doc = { name: string; text: string };
+export type Hub = "" | "reading" | "ready" | "none" | "failed" | "added";
+
+// how the GitHub import is going, on the button that opens it
+export function HubState({ hub, children }: { hub: Hub; children?: ReactNode }) {
+  const t = text[useLang()];
+  return (
+    <>
+      <span aria-hidden className={`grid size-5 shrink-0 place-items-center ${hub === "ready" || hub === "added" ? "text-accent-text" : "text-ink/65"}`}>
+        {hub === "reading" ? <CircleNotch className="size-5 animate-spin motion-reduce:animate-none" /> : hub === "added" ? <Check weight="bold" className="ob-pop size-5" /> : <GitHub />}
+      </span>
+      <span>{(!hub && children) || t.github[hub]}</span>
+    </>
+  );
+}
+
+// Everything they have goes in here, in any order, and nothing moves on until they press Continue
+export function Start({ over, doc, words, hub, ready, onDoc, onWords, onGitHub, onNothing, onNext, problem }: { over: boolean; doc: Doc | null; words: string; hub: Hub; ready: boolean; onDoc: (doc: Doc | null) => void; onWords: (words: string) => void; onGitHub: () => void; onNothing: () => void; onNext: () => void; problem: string }) {
   const lang = useLang();
   const t = text[lang];
   const file = useRef<HTMLInputElement>(null);
   const [opening, setOpening] = useState(false);
   const [bad, setBad] = useState("");
-  const [open, setOpen] = useState<"" | "linkedin" | "lattes" | "paste">(kept ? "paste" : "");
-  const [words, setWords] = useState(kept);
+  const [open, setOpen] = useState<"" | "linkedin" | "lattes" | "paste">(words ? "paste" : "");
   const panel = useId();
   const take = (f?: File) => {
     if (!f) return;
     setBad("");
     setOpening(true);
     readFile(f)
-      .then(onText, (e: Error) => setBad(e.message))
+      .then((text) => onDoc({ name: f.name, text }), (e: Error) => setBad(e.message))
       .finally(() => setOpening(false));
   };
   const latest = useRef(take);
@@ -252,36 +272,62 @@ export function Start({ over, kept, onText, onGitHub, onNothing, problem }: { ov
     addEventListener("rayume:file", got);
     return () => removeEventListener("rayume:file", got);
   }, []);
-  const item = "flex min-h-13 w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-medium transition-colors duration-150 hover:bg-ink/[0.03]";
+  const item = "flex min-h-13 w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-medium transition-colors duration-150 hover:bg-ink/[0.03] -outline-offset-2";
   const said = bad || problem;
   return (
-    <Frame title={t.start} hint={t.lead}>
-      <button
-        type="button"
-        onClick={() => file.current?.click()}
-        disabled={opening}
-        className={`ob-tap flex w-full flex-col items-center rounded-card border-[1.5px] border-dashed px-5 py-9 text-center transition duration-200 ease-out motion-reduce:transition-none ${over ? "scale-[1.01] border-accent-text bg-tint" : "border-ink/20 bg-surface hover:border-accent-text hover:bg-tint/60"}`}
-      >
-        <span aria-hidden className={`grid size-12 place-items-center rounded-full transition duration-300 ${over ? "-translate-y-1 bg-accent-deep text-white" : "bg-tint text-accent-text"}`}>
-          {opening ? <CircleNotch className="size-6 animate-spin motion-reduce:animate-none" /> : <FileArrowUp className="size-6" />}
-        </span>
-        <span className="mt-3 text-[17px] font-medium">
-          {opening ? (
-            t.opening
-          ) : over ? (
-            t.dropping
-          ) : (
-            <>
-              <span className="pointer-coarse:hidden">{t.drop}</span>
-              <span className="hidden pointer-coarse:inline">{t.add}</span>
-            </>
-          )}
-        </span>
-        <span className="mt-0.5 text-[14px] text-ink/70">
-          <span className="pointer-coarse:hidden">{t.choose}</span>
-          <span className="hidden pointer-coarse:inline">{t.kinds}</span>
-        </span>
-      </button>
+    <Frame
+      title={t.start}
+      hint={t.lead}
+      foot={
+        <button type="button" disabled={!ready || opening} onClick={onNext} className={`${buttonClass({ size: "lg" })} max-sm:w-full disabled:opacity-50`}>
+          {t.next}
+        </button>
+      }
+    >
+      {doc ? (
+        <div className={`ob-tap flex items-center gap-3 rounded-card p-4 shadow-card transition-colors duration-200 motion-reduce:transition-none ${over ? "bg-tint" : "bg-surface"}`}>
+          <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-deep text-white">
+            {opening ? <CircleNotch className="size-5 animate-spin motion-reduce:animate-none" /> : <Check weight="bold" className="ob-pop size-5" />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-medium">{doc.name}</span>
+            <span role="status" className="mt-0.5 block text-[14px] leading-snug text-ink/70">{opening ? t.opening : over ? t.dropping : t.isIn}</span>
+          </span>
+          <button type="button" disabled={opening} onClick={() => file.current?.click()} className="min-h-9 shrink-0 px-1 text-[14px] font-medium text-accent-text underline-offset-4 hover:underline pointer-coarse:min-h-11">
+            {t.replace}
+          </button>
+          <button type="button" disabled={opening} aria-label={t.remove} title={t.remove} onClick={() => onDoc(null)} className="-mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
+            <X aria-hidden className="size-4" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => file.current?.click()}
+          disabled={opening}
+          className={`ob-tap flex w-full flex-col items-center rounded-card border-[1.5px] border-dashed px-5 py-9 text-center transition duration-200 ease-out motion-reduce:transition-none ${over ? "scale-[1.01] border-accent-text bg-tint" : "border-ink/20 bg-surface hover:border-accent-text hover:bg-tint/60"}`}
+        >
+          <span aria-hidden className={`grid size-12 place-items-center rounded-full transition duration-300 ${over ? "-translate-y-1 bg-accent-deep text-white" : "bg-tint text-accent-text"}`}>
+            {opening ? <CircleNotch className="size-6 animate-spin motion-reduce:animate-none" /> : <FileArrowUp className="size-6" />}
+          </span>
+          <span className="mt-3 text-[17px] font-medium">
+            {opening ? (
+              t.opening
+            ) : over ? (
+              t.dropping
+            ) : (
+              <>
+                <span className="pointer-coarse:hidden">{t.drop}</span>
+                <span className="hidden pointer-coarse:inline">{t.add}</span>
+              </>
+            )}
+          </span>
+          <span className="mt-0.5 text-[14px] text-ink/70">
+            <span className="pointer-coarse:hidden">{t.choose}</span>
+            <span className="hidden pointer-coarse:inline">{t.kinds}</span>
+          </span>
+        </button>
+      )}
       <input
         ref={file}
         type="file"
@@ -297,6 +343,9 @@ export function Start({ over, kept, onText, onGitHub, onNothing, problem }: { ov
           {said}
         </p>
       )}
+      <p role="status" className="sr-only">
+        {hub && t.github[hub]}
+      </p>
       <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-card bg-surface shadow-card">
         {(
           [
@@ -328,10 +377,7 @@ export function Start({ over, kept, onText, onGitHub, onNothing, problem }: { ov
         ))}
         <li className="ob-tap" style={{ "--d": "100ms" } as CSSProperties}>
           <button type="button" onClick={onGitHub} className={item}>
-            <span className="text-ink/65">
-              <GitHub />
-            </span>
-            {t.github}
+            <HubState hub={hub} />
           </button>
         </li>
         <li className="ob-tap" style={{ "--d": "140ms" } as CSSProperties}>
@@ -342,19 +388,18 @@ export function Start({ over, kept, onText, onGitHub, onNothing, problem }: { ov
           </button>
           <Fold id={`${panel}-p`} open={open === "paste"}>
             <div className="px-4 pb-4">
-              <Words value={words} onChange={setWords} label={t.paste} placeholder={t.pasteHint} focus={open === "paste"} tall onEnter={() => words.trim() && onText(words)} />
-              <button type="button" disabled={!words.trim()} onClick={() => onText(words)} className={`${buttonClass({ className: "mt-3" })} disabled:opacity-50`}>
-                {t.read}
-              </button>
+              <Words value={words} onChange={onWords} label={t.paste} placeholder={t.pasteHint} focus={open === "paste"} tall />
             </div>
           </Fold>
         </li>
-        <li className="ob-tap" style={{ "--d": "180ms" } as CSSProperties}>
-          <button type="button" onClick={onNothing} className={item}>
-            <FileText aria-hidden className="size-5 shrink-0 text-ink/65" />
-            {t.nothing}
-          </button>
-        </li>
+        {!doc && (
+          <li className="ob-tap" style={{ "--d": "180ms" } as CSSProperties}>
+            <button type="button" onClick={onNothing} className={item}>
+              <FileText aria-hidden className="size-5 shrink-0 text-ink/65" />
+              {t.nothing}
+            </button>
+          </li>
+        )}
       </ul>
     </Frame>
   );

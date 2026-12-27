@@ -1,10 +1,19 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { aboutYou, CV, noLinks, onboard, open, pasteCv, signUp } from "./helpers";
 
 const h = (page: Page, name: string | RegExp) => expect(page.getByRole("heading", { name })).toBeVisible({ timeout: 30_000 });
 const next = (page: Page) => page.getByRole("button", { name: "Continue" }).click();
 const skip = (page: Page) => page.getByRole("button", { name: "Skip" }).click();
 const start = "Start with what you already have";
+// GitHub's answer when it holds a project the "[student]" CV has too
+const onCvToo = (page: Page, r: Route) => {
+  const url = "https://github.com/ana/mapa-do-bandejao";
+  const data = { title: "mapa-do-bandejao", organization: null, start: "2024-03", end: "2024-11", location: null, bullets: ["Built the queue map in React"], hard_skills: ["React"], soft_skills: [] };
+  return r.fulfill({
+    headers: { "access-control-allow-origin": new URL(page.url()).origin, "access-control-allow-credentials": "true" },
+    json: { username: "ana", proposals: [{ repository: "mapa-do-bandejao", url, raw_text: url, data }], known: [], skipped: [], bare: [], unread: [] },
+  });
+};
 
 test("a pasted CV becomes the Master Resume, the only one in /resumes, that downloads as a typeset PDF", async ({ page }) => {
   await onboard(page);
@@ -25,7 +34,7 @@ test("the links come before the CV is read, filled in from it, and go on the res
   page.on("request", (r) => (read ||= r.url().includes("/experiences/import")));
   await page.getByRole("button", { name: "Paste it or say it" }).click();
   await page.getByRole("textbox", { name: "Paste it or say it" }).fill(`Test User\nme@example.com | linkedin.com/in/test-user\n${CV}`);
-  await page.getByRole("button", { name: "Read it" }).click();
+  await next(page);
   await h(page, "Where can people find you?");
   await expect(page.getByRole("textbox", { name: "LinkedIn" })).toHaveValue("linkedin.com/in/test-user");
   // it says the CV is in, and shows it
@@ -34,7 +43,7 @@ test("the links come before the CV is read, filled in from it, and go on the res
   // back keeps the CV
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("textbox", { name: "Paste it or say it" })).toHaveValue(/linkedin\.com/);
-  await page.getByRole("button", { name: "Read it" }).click();
+  await next(page);
   // a handle is enough; what isn't an address says so
   await page.getByRole("textbox", { name: "GitHub" }).fill("test-user");
   await page.getByRole("textbox", { name: "Portfolio" }).fill("not a site");
@@ -58,6 +67,94 @@ test("the links come before the CV is read, filled in from it, and go on the res
     { label: "GitHub", url: "https://github.com/test-user" },
     { label: "Portfolio", url: "https://test-user.dev/" },
   ]);
+});
+
+for (const width of [390, 1440])
+  test(`a dropped CV waits on the first page until Continue, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signUp(page);
+    await h(page, start);
+    const go = page.getByRole("button", { name: "Continue" });
+    await expect(go).toBeDisabled();
+    const drop = (name: string) =>
+      page.evaluate((name) => {
+        const data = new DataTransfer();
+        data.items.add(new File(["Software engineering intern, Acme, 2025"], name, { type: "text/plain" }));
+        for (const type of ["dragenter", "drop"]) window.dispatchEvent(new DragEvent(type, { dataTransfer: data, cancelable: true }));
+      }, name);
+    await drop("old.txt");
+    await expect(page.getByText("Your CV is in.")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await h(page, start);
+    // another takes its place, and it can be taken out
+    await drop("cv.txt");
+    await expect(page.getByText("cv.txt")).toBeVisible();
+    await expect(page.getByText("old.txt")).toHaveCount(0);
+    await page.getByRole("button", { name: "Remove this file" }).click();
+    await expect(go).toBeDisabled();
+    await drop("cv.txt");
+    await go.click();
+    await h(page, "Where can people find you?");
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByText("cv.txt")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await go.click();
+    await noLinks(page);
+    await aboutYou(page);
+    await h(page, /already a resume/);
+  });
+
+test("reading GitHub goes on with its window closed, and the CV waits its turn", async ({ page }) => {
+  await signUp(page);
+  let reads = 0;
+  let answer = () => {};
+  const held = new Promise<void>((ok) => (answer = ok));
+  const calls: string[] = [];
+  page.on("response", (r) => r.request().method() === "POST" && /\/experiences\/(github|import)$/.test(r.url()) && calls.push(r.url().split("/").at(-1)!));
+  await page.route("**/experiences/github", async (r) => {
+    if (r.request().method() !== "POST") return r.continue();
+    reads++;
+    await held;
+    await onCvToo(page, r);
+  });
+  const dialog = page.getByRole("dialog", { name: "Import from GitHub" });
+  await page.getByRole("button", { name: "I have projects on GitHub" }).click();
+  await dialog.getByLabel("GitHub username or profile link").fill("ana");
+  await dialog.getByRole("button", { name: "Read my repositories" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Reading your GitHub" }).click();
+  await expect(dialog.getByText("Reading your repositories.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+
+  await pasteCv(page, "Ana [student]");
+  await aboutYou(page);
+  await expect(page.getByText("It starts as soon as your GitHub is read")).toBeVisible();
+  expect(calls).toEqual([]);
+  answer();
+  await page.getByRole("radio", { name: /^Keep it in/ }).click({ timeout: 30_000 });
+  await h(page, "Found 5 things, and it's already a resume");
+  expect([reads, ...calls]).toEqual([1, "github", "import"]);
+  // what it found is still there, without the project the CV had
+  await page.getByRole("button", { name: "Choose which GitHub projects to add" }).click();
+  await expect(dialog.getByText("Already in your experience")).toBeVisible();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("a project taken from GitHub isn't written twice when the CV has it", async ({ page }) => {
+  await signUp(page);
+  await page.route("**/experiences/github", (r) => (r.request().method() === "POST" ? onCvToo(page, r) : r.continue()));
+  const dialog = page.getByRole("dialog", { name: "Import from GitHub" });
+  await page.getByRole("button", { name: "I have projects on GitHub" }).click();
+  await dialog.getByLabel("GitHub username or profile link").fill("ana");
+  await dialog.getByRole("button", { name: "Read my repositories" }).click();
+  await dialog.getByRole("button", { name: "Add 1 project" }).click();
+  await expect(page.getByRole("button", { name: "GitHub projects added" })).toBeVisible();
+  await pasteCv(page, "Ana [student]");
+  await aboutYou(page);
+  await page.getByRole("radio", { name: /^Keep it in/ }).click({ timeout: 30_000 });
+  await h(page, "Found 5 things, and it's already a resume");
 });
 
 test("a deleted account that comes back says so in onboarding", async ({ page }) => {
@@ -203,6 +300,8 @@ test("GitHub projects are a way to start", async ({ page }) => {
   await dialog.getByLabel("GitHub username or profile link").fill("ana");
   await dialog.getByRole("button", { name: "Read my repositories" }).click();
   await dialog.getByRole("button", { name: "Add 1 project" }).click();
+  await expect(page.getByRole("button", { name: "GitHub projects added" })).toBeVisible();
+  await next(page);
   // the one just read
   await expect(page.getByRole("textbox", { name: "GitHub" })).toHaveValue("github.com/ana");
   await noLinks(page);
@@ -259,7 +358,7 @@ test("a line can be said out loud, in Portuguese too", async ({ page }) => {
   await page.getByRole("button", { name: "Falar", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Quero colar ou falar" })).toHaveValue(/bot de Discord/);
   expect(await page.evaluate(() => (window as unknown as { heardIn: string }).heardIn)).toBe("pt-BR");
-  await page.getByRole("button", { name: "Ler", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
   await h(page, "Onde as pessoas encontram você?");
   await page.getByRole("button", { name: "Ler meu CV" }).click();
   await h(page, "Qual é o seu momento?");
@@ -303,7 +402,7 @@ test("a CV that couldn't be read is still there to try again", async ({ page }) 
   await expect(page.getByRole("alert").filter({ hasText: "couldn't reach Rayume" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Paste it or say it" })).toHaveValue("Software engineering intern, Acme, 2025");
   await page.unroute("**/experiences/import**");
-  await page.getByRole("button", { name: "Read it" }).click();
+  await next(page);
   await noLinks(page);
   await aboutYou(page);
   await h(page, /already a resume/);
@@ -323,6 +422,8 @@ test("a CV comes in from the file picker or pasted as a copied file, read on the
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: /Drop your CV here/ }).click();
   await (await chooser).setFiles("public/resumes/classic.pdf");
+  await expect(page.getByText("classic.pdf")).toBeVisible();
+  await next(page);
   await noLinks(page);
   await aboutYou(page);
   await h(page, /already a resume/);
@@ -339,6 +440,7 @@ test("a Lattes comes in from the zip it downloads as, without what a resume does
 
   const sent = page.waitForRequest((r) => r.url().endsWith("/experiences/import") && r.method() === "POST");
   await pick.setInputFiles("e2e/lattes.zip");
+  await next(page);
   await noLinks(page);
   const { text } = (await sent).postDataJSON();
   for (const kept of [
