@@ -9,7 +9,7 @@
 
 # Pinned by digest: the index of debian:trixie-slim, as published on Docker Hub. Trixie, not bookworm: its
 # bubblewrap (0.11) can bind /usr into the jail; bookworm's 0.8.0 can't (CI showed it), so the base is trixie.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS base
 
 ARG TECTONIC_VERSION=0.17.0
 # sha256 of tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz (the GitHub release digest)
