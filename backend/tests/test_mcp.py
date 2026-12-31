@@ -172,6 +172,17 @@ def test_tools_act_as_the_tokens_user_and_log_without_content(client, db, world)
     assert all(set(entry.data) == {"tool", "client", "status"} for entry in log)
 
 
+def test_an_empty_account_is_told_what_to_do_first(client, db):
+    user = make_user(db)
+    token = new_token(client, user)["token"]
+    assert "import_cv" in data(call(client, token, "get_profile"))["next_step"]
+    entry = make_experience(db, user)
+    assert data(call(client, token, "get_profile"))["next_step"] is None
+    entry.deleted_at = datetime.now(UTC)  # a deleted one doesn't count
+    db.flush()
+    assert data(call(client, token, "update_profile", profession="Dev"))["next_step"]
+
+
 def test_someone_elses_resume_is_not_found(client, db, world):
     token = new_token(client, world.bob)["token"]
     result = call(client, token, "get_resume", resume_id=world.resume.public_id)

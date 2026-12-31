@@ -204,7 +204,7 @@ export function Calendar() {
           </button>
         )}
       </PageHeader>
-      <div className="mx-auto max-w-6xl flex-col px-5 pb-20 pt-6 max-lg:flex sm:px-8">{body()}</div>
+      <div className={`mx-auto max-w-6xl flex-col px-5 pb-20 pt-6 max-lg:flex sm:px-8 ${data && jobs ? "arrive" : ""}`}>{body()}</div>
       {last && <EventView open={!!opened} e={last.e} j={last.j} onClose={unview} onEdit={() => openForm({ event: last.e })} />}
       <EventForm key={form.n} open={form.open} start={form.start} onClose={() => setForm((f) => ({ ...f, open: false }))} onSaved={landed} />
       <Subscribe open={connecting} on={!!data?.feed} onClose={() => setConnecting(false)} />

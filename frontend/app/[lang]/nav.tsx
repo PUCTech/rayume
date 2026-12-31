@@ -7,7 +7,7 @@ import { GeistSerifRegular } from "geist/font/serif/regular";
 import { AnimatePresence, motion } from "motion/react";
 import { Mark } from "./logo";
 import { UserPhoto } from "./user-photo";
-import { currentUser, type User } from "@/lib/auth";
+import { currentUser, knownUser, type User } from "@/lib/auth";
 import { copy } from "@/lib/i18n";
 import { SkipLink } from "./skip";
 import { useLang } from "./lang";
@@ -16,6 +16,8 @@ const text = copy({
   en: { how: "How it works", templates: "Templates", pricing: "Pricing", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name?: string) => (name ? `Your home, ${name}` : "Your home"), signIn: "Sign in", start: "Start free", menu: "Menu" },
   "pt-BR": { how: "Como funciona", templates: "Modelos", pricing: "Preços", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name?: string) => (name ? `Seu início, ${name}` : "Seu início"), signIn: "Entrar", start: "Começar", menu: "Menu" },
 });
+
+let asked = false;
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
@@ -27,7 +29,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState(knownUser);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -44,8 +46,10 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
   const current = links.find(([, href]) => !href.includes("#") && (path === href || path.startsWith(`${href}/`)))?.[1] ?? null;
   const lozenge = hover ?? current;
 
-  // shortcut: every visit asks POST /auth/refresh, a 401 when signed out
+  // shortcut: every load of the site asks POST /auth/refresh once, a 401 when signed out
   useEffect(() => {
+    if (asked && !("signedIn" in document.documentElement.dataset)) return;
+    asked = true;
     currentUser().then(setUser, () => {});
   }, []);
 
@@ -84,7 +88,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
       // opaque on phones, from the top of the page (a flick outruns the fade): Safari paints the status bar in the
       // header's colour, and a see-through one doesn't match it. phone-bar (globals.css) turns it dark when the phone is
       // sticky, not fixed, so a banner above it (the language suggestion) pushes it down instead of hiding under it
-      className={`phone-bar sticky top-0 z-50 border-b px-5 transition-colors duration-300 sm:px-8 ${scrolled || open ? "border-ink/10 bg-paper sm:bg-paper/90 sm:backdrop-blur-md" : "border-transparent bg-paper sm:bg-paper/0"} ${overlay ? "-mb-16" : "mb-4 sm:mb-8"}`}
+      className={`phone-bar site-bar sticky top-0 z-50 border-b px-5 transition-colors duration-300 sm:px-8 ${scrolled || open ? "border-ink/10 bg-paper sm:bg-paper/90 sm:backdrop-blur-md" : "border-transparent bg-paper sm:bg-paper/0"} ${overlay ? "-mb-16" : "mb-4 sm:mb-8"}`}
     >
       <SkipLink />
       <nav
@@ -98,7 +102,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
 
         <ul className="mx-auto hidden items-center md:flex" onPointerLeave={() => setHover(null)}>
           {links.map(([label, href]) => (
-            <li key={href} className="relative">
+            <li key={href} className={href === "/resumes" ? "relative hidden in-data-signed-in:block" : "relative"}>
               <Link
                 href={href}
                 onPointerEnter={() => setHover(href)}
@@ -174,7 +178,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
                 href={href}
                 onClick={() => setOpen(false)}
                 aria-current={href === current ? "page" : undefined}
-                className={`block rounded-full px-4 py-3 text-[16px] transition hover:bg-surface/60 hover:text-ink ${href === "/login" ? "in-data-signed-in:hidden" : ""} ${href === current ? "bg-surface/70 text-ink" : "text-ink/80"}`}
+                className={`rounded-full px-4 py-3 text-[16px] transition hover:bg-surface/60 hover:text-ink ${href === "/login" ? "block in-data-signed-in:hidden" : href === "/resumes" ? "hidden in-data-signed-in:block" : "block"} ${href === current ? "bg-surface/70 text-ink" : "text-ink/80"}`}
               >
                 {label}
               </Link>

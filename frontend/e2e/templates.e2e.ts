@@ -266,7 +266,7 @@ test("a shared template link has its picture", async ({ request }) => {
       if (slug === "not-a-template") expect(res.status(), `${slug} ${twin}`).toBeLessThan(500);
       else {
         expect(res.status(), `${slug} ${twin}`).toBe(200);
-        expect(res.headers()["content-type"]).toBe("image/png");
+        expect(res.headers()["content-type"]).toBe("image/jpeg");
       }
     }
   }

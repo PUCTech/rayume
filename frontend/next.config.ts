@@ -27,6 +27,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.trycloudflare.com", "192.168.*.*", "10.*.*.*"],
   experimental: {
     agentFeedback: true,
+    globalNotFound: true,
     // only the icons a page uses end up in its bundle
     optimizePackageImports: ["@phosphor-icons/react"],
   },
@@ -35,7 +36,7 @@ const nextConfig: NextConfig = {
     // public/ files are served with max-age=0 by default, so every visit asked again for each preview, PDF and
     // video. Their names aren't hashed, so a day fresh, then a week served stale while the browser rechecks.
     // files only, by extension: /resumes is also the signed-in app's route
-    const assets = ["previews", "resumes", "auth", "logos", "companies", "team"]
+    const assets = ["og", "previews", "resumes", "auth", "logos", "companies", "team"]
       .map((dir) => ({ source: `/${dir}/:file*.:ext(pdf|png|jpg|jpeg|svg|webp|mp4|webm)`, headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] }));
     return [{
       source: "/:path*",
@@ -44,9 +45,12 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), usb=(), microphone=(self), publickey-credentials-get=(self), publickey-credentials-create=(self)" },
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
       ],
     }, ...assets];
   },
+  redirects: async () => ["opengraph-image", "twitter-image"].map((old) => ({ source: `/${old}`, destination: "/og/en.jpg", permanent: true })),
   // The proxy leaves paths with a dot alone, for files. One that is no file (/wp-login.php) would match app/[lang] and
   // answer the home page with a 200, a duplicate to search engines: once files are checked, send it to a page that isn't there.
   async rewrites() {

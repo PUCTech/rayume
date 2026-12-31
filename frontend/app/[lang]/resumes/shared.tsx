@@ -231,7 +231,7 @@ function Account({ compact }: { compact?: boolean }) {
   const me = useMe();
   const lang = useLang();
   const t = text[lang];
-  const photo = me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />;
+  const photo = me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 bone rounded-full bg-mist" />;
   return (
     <Menu.Root>
       {/* its name is what it shows (first name, plan) plus "Your account", so voice control finds it by what's on screen */}
@@ -484,7 +484,7 @@ function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () =>
 function TabBar({ current }: { current: string }) {
   const t = text[useLang()];
   return (
-    <nav aria-label={t.app} className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+    <nav aria-label={t.app} className="app-tabs fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
       <ul className="mx-auto grid h-15 max-w-lg grid-cols-5">
         {sections.map(({ href, name, Icon }) => {
           const on = href === current;
@@ -522,10 +522,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell && (
         <>
           <SkipLink />
-          <aside className="fixed inset-y-0 left-0 w-64 max-lg:hidden">
+          <aside className="app-side fixed inset-y-0 left-0 w-64 max-lg:hidden">
             <Sidebar current={current} onShortcuts={() => setKeys(true)} />
           </aside>
-          <div className="phone-bar sticky top-0 z-[46] flex h-14 items-center border-b border-ink/10 bg-paper pl-5 pr-2 sm:bg-paper/90 sm:pl-8 sm:pr-5 sm:backdrop-blur-md lg:hidden">
+          <div className="phone-bar app-bar sticky top-0 z-[46] flex h-14 items-center border-b border-ink/10 bg-paper pl-5 pr-2 sm:bg-paper/90 sm:pl-8 sm:pr-5 sm:backdrop-blur-md lg:hidden">
             <Link href="/" className="mr-auto inline-flex h-11 items-center gap-2" aria-label={t.home}>
               <Mark className="h-6 w-auto" />
               <span className={`${serif} text-[22px] leading-none`}>Rayume</span>

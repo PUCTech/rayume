@@ -129,7 +129,7 @@ export function AccountPage() {
   return (
     <div className="text-ink">
       <SettingsHeader title={t.title} lead={t.lead} />
-      <main className={settingsMain}>
+      <main className={`${settingsMain} ${me ? "arrive" : ""}`}>
         {me ? (
           <>
           <ul className={group}>
@@ -176,7 +176,7 @@ export function AccountTopic({ topic }: { topic: Topic }) {
   return (
     <div className="text-ink">
       <SettingsHeader title={title} back="/settings/account" />
-      <main className={`${settingsMain} [&>section>h2]:sr-only`}>
+      <main className={`${settingsMain} [&>section>h2]:sr-only ${me ? "arrive" : ""}`}>
         {topic === "devices" ? (
           <Devices />
         ) : !me ? (
@@ -357,10 +357,10 @@ function Devices() {
           {devices === null
             ? [0, 1].map((i) => (
                 <li key={i} className="flex items-center gap-3 px-4 py-3.5">
-                  <span className="size-10 shrink-0 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
+                  <span className="size-10 shrink-0 bone rounded-full bg-mist" />
                   <span className="grid gap-2">
-                    <span className="h-3.5 w-36 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
-                    <span className="h-3 w-48 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
+                    <span className="h-3.5 w-36 bone rounded-full bg-mist" />
+                    <span className="h-3 w-48 bone rounded-full bg-mist" />
                   </span>
                 </li>
               ))

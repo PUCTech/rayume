@@ -65,6 +65,9 @@ mcp = MCPServer(
     instructions=(
         "Rayume keeps a user's Master Resume (their profile and every experience), the jobs they saved, the resumes "
         "tailored to those jobs, which version they sent where, and what happened next.\n"
+        "- New here, when get_profile gives a next_step or a tool answers no_experiences: do that before anything else. Ask for their CV, as a "
+        "file or pasted text, and send it to import_cv once; or their GitHub username, for read_github_projects. With neither, ask "
+        "what they studied, built and worked on, one question at a time, and add each with add_experience. Then ask for a job they want, and tailor to it.\n"
         "- Tailor a resume: list_jobs to find the job, or save_job with the posting's text; get_tailoring_brief; write "
         "the draft yourself; save_tailored_resume; get_resume_pdf. Tell the user what changed.\n"
         "- Change or undo something on a resume: get_resume or get_resume_changes, then edit_resume, then get_resume_pdf.\n"
@@ -225,6 +228,10 @@ HINTS = {
 }
 
 
+NEXT_STEP = ("The Master Resume is empty, so there is nothing to tailor yet. Ask the user for their CV and send it to import_cv, "
+             "or for their GitHub username and call read_github_projects")
+
+
 def _hinted(code: str) -> str:
     return f"{code}: {HINTS[code]}" if code in HINTS else code
 
@@ -272,6 +279,7 @@ class Profile(BaseModel):
     language: str = Field(description="The one Rayume speaks to them in")
     resume_language: str | None = Field(description="The one their Master Resume is written in; null when nobody said")
     template: str = Field(description="What new resumes are set in, when none is asked for")
+    next_step: str | None = Field(description="What to do first, while the Master Resume is empty; null once it has an entry")
 
 
 class ExperienceItem(BaseModel):
@@ -435,9 +443,11 @@ def _card(r: Any) -> dict:
             "updated_at": r.updated_at, "editor_url": _editor_url(r.public_id)}
 
 
-def _profile(u: Any) -> dict:
+def _profile(u: User, db: Session) -> dict:
     preferences = Preferences.model_validate(u.preferences or {})
-    return {k: getattr(u, k) for k in Profile.model_fields if k != "template"} | {"template": preferences.template}
+    started = db.scalar(select(Experience.id).where(Experience.user_id == u.id, Experience.deleted_at.is_(None)).limit(1))
+    return {k: getattr(u, k) for k in Profile.model_fields if k not in ("template", "next_step")} | {
+        "template": preferences.template, "next_step": None if started else NEXT_STEP}
 
 
 def _news(n: JobNews) -> dict:
@@ -481,7 +491,7 @@ def _matches(search: str | None, *texts: str | None) -> bool:
 async def get_profile() -> Profile:
     """The user's name, contact details, links, profession, summary, and the skills none of their entries name.
     For their jobs, projects and education, use list_experiences."""
-    return await _run("get_profile", lambda u, db: _dump(Profile, _profile(u)))
+    return await _run("get_profile", lambda u, db: _dump(Profile, _profile(u, db)))
 
 
 @mcp.tool(title="Update profile", annotations=OVERWRITE)
@@ -511,7 +521,7 @@ async def update_profile(
             raise HTTPException(400, "template_not_supported")
         body = UserUpdate(**given, **({"preferences": {"template": template}} if template else {}))
         users.update_me(body, u, db)
-        return _dump(Profile, _profile(u))
+        return _dump(Profile, _profile(u, db))
 
     return await _run("update_profile", work)
 

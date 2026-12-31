@@ -2,7 +2,6 @@
 // Both addresses forward to the team inbox through Cloudflare Email Routing (docs/PROJECT.md, Deployed):
 // a new one here needs its own routing rule. Settle anything marked "confirm" before launch.
 export const legal = {
-  updated: "December 22, 2026",
   // termsUpdated and privacyUpdated: LEGAL_VERSION in the backend's auth.py is the later of the two, saved with each new account.
   // the Terms: what's left of Plus comes off a Pro; no more sales to who abuses refunds. Accounts made before termsUpdated move over on termsEffective, 30 days later, as the
   // Terms' own Changes section promises

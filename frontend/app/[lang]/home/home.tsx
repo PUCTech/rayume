@@ -422,7 +422,7 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   return (
     <TalkContext value={talk}>
       <AssistantRuntimeProvider runtime={runtime}>
-        <div className="relative flex h-[calc(100dvh-3.5rem-var(--tabbar))] overflow-hidden lg:h-[calc(100dvh-1rem)] lg:rounded-2xl">
+        <div className="arrive relative flex h-[calc(100dvh-3.5rem-var(--tabbar))] overflow-hidden lg:h-[calc(100dvh-1rem)] lg:rounded-2xl">
           {/* from lg it opens beside the chat, under it over the chat */}
           <aside
             aria-label={t.past}

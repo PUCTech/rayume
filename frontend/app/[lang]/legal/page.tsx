@@ -8,6 +8,8 @@ import { pageTitle } from "@/components/site";
 import { PageSky } from "../page-sky";
 
 
+const latest = [legal.termsUpdated, legal.privacyUpdated, legal.cookiesUpdated, legal.accessibilityUpdated].reduce((a, b) => (Date.parse(a) < Date.parse(b) ? b : a));
+
 export const generateMetadata = shareIn({
   en: ["Legal · Rayume", "Rayume's privacy policy, terms of service, cookie policy and accessibility."],
   "pt-BR": ["Legal · Rayume", "A política de privacidade, os termos de uso, a política de cookies e a acessibilidade do Rayume."],
@@ -25,10 +27,10 @@ const text = copy({
     facts: [
       "We don't sell your data, show ads or use tracking cookies.",
       "AI models, reached through OpenRouter, write and tailor your resumes, and aren't allowed to train on your text.",
-      `Security logs are deleted after ${legal.logRetentionDays} days. Everything else stays until you ask us to erase it.`,
+      `Security logs are deleted after ${legal.logRetentionDays} days. Delete your account and what's in it is erased ${legal.eraseDays} days later. Payment records stay ${legal.paymentYears} years, for tax.`,
     ],
     title: "Legal",
-    updated: `Updated ${legal.updated}`,
+    updated: `Updated ${latest}`,
     short: "In short",
     write: ["To see, correct, export or erase your data, write to ", "."],
   },
@@ -42,10 +44,10 @@ const text = copy({
     facts: [
       "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
       "Modelos de IA, acessados pelo OpenRouter, escrevem e adaptam seus currículos, e não podem treinar com o seu texto.",
-      `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. O resto fica até você pedir para apagar.`,
+      `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. Exclua a conta e o que há nela é apagado ${legal.eraseDays} dias depois. Os registros de pagamento ficam ${legal.paymentYears} anos, para os impostos.`,
     ],
     title: "Legal",
-    updated: `Atualizado em ${new Date(legal.updated).toLocaleDateString(intl["pt-BR"], { day: "numeric", month: "long", year: "numeric" })}`,
+    updated: `Atualizado em ${new Date(latest).toLocaleDateString(intl["pt-BR"], { day: "numeric", month: "long", year: "numeric" })}`,
     short: "Em resumo",
     write: ["Para ver, corrigir, exportar ou apagar seus dados, escreva para ", "."],
   },

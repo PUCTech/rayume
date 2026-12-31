@@ -37,7 +37,7 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
   );
   return (
     <div className="min-h-dvh bg-paper font-sans text-ink antialiased max-lg:[--tabbar:calc(3.75rem+env(safe-area-inset-bottom))] lg:pl-64">
-      <aside aria-hidden className="fixed inset-y-0 left-0 flex w-64 flex-col px-3 pb-3 pt-5 max-lg:hidden">
+      <aside aria-hidden className="app-side fixed inset-y-0 left-0 flex w-64 flex-col px-3 pb-3 pt-5 max-lg:hidden">
         <div className="mb-5 px-2">{brand}</div>
         <div className="flex gap-2">
           <Skeleton className="h-9 flex-1 rounded-full" />
@@ -56,14 +56,14 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
           <Skeleton className="ml-auto mr-0.5 size-5 rounded-full" />
         </div>
       </aside>
-      <div aria-hidden className="phone-bar sticky top-0 z-[46] flex h-14 items-center justify-between border-b border-ink/10 bg-paper sm:bg-paper/90 pl-5 pr-3.5 sm:pl-8 sm:pr-6.5 lg:hidden">
+      <div aria-hidden className="phone-bar app-bar sticky top-0 z-[46] flex h-14 items-center justify-between border-b border-ink/10 bg-paper sm:bg-paper/90 pl-5 pr-3.5 sm:pl-8 sm:pr-6.5 lg:hidden">
         {brand}
         <Skeleton className="size-8 rounded-full" />
       </div>
       <div className="pb-(--tabbar) lg:py-2 lg:pr-2">
         <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-2xl lg:shadow-card">{children}</div>
       </div>
-      <div aria-hidden className="fixed inset-x-0 bottom-0 z-40 h-(--tabbar) border-t border-ink/10 bg-surface lg:hidden">
+      <div aria-hidden className="app-tabs fixed inset-x-0 bottom-0 z-40 h-(--tabbar) border-t border-ink/10 bg-surface lg:hidden">
         <div className="mx-auto grid h-15 max-w-lg grid-cols-5 place-items-center">
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="grid justify-items-center gap-1.5">
@@ -131,25 +131,25 @@ export function CardsSkeleton({ count = 4, list }: { count?: number; list?: bool
   );
 }
 
-// /home: the greeting, what's next and the box to type in, beside the Master Resume's sheet
+// /home: the greeting and the box to type in, beside the Master Resume's sheet
 export function HomeSkeleton() {
   return (
     <Busy className="flex h-[calc(100dvh-3.5rem-var(--tabbar,3.75rem))] lg:h-[calc(100dvh-1rem)]">
-      <div className="flex min-w-0 flex-1 flex-col items-center justify-center px-4 sm:px-6">
-        <div className="w-full max-w-2xl">
-          <Skeleton className="mb-5 h-9 w-64 rounded-lg" />
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 border-t border-ink/10 py-3 first-of-type:border-t-0">
-              <Skeleton className="size-9 rounded-lg" />
-              <div className="grid flex-1 gap-2">
-                <Line className="w-48 max-w-full" />
-                <Line className="w-32" />
-              </div>
-              <Skeleton className="h-9 w-20 rounded-full" />
-            </div>
-          ))}
-          <Skeleton className="mt-5 h-12.5 w-full rounded-2xl" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-13 shrink-0 items-center px-3">
+          <Skeleton className="size-9 rounded-full" />
         </div>
+        <div className="grow basis-0" />
+        <div className="mx-auto flex w-full max-w-2xl flex-col items-center px-4 pb-7 sm:px-6">
+          <Skeleton className="h-9 w-64 rounded-lg sm:h-11 sm:w-80" />
+          <Line className="mt-4 w-full max-w-md" />
+          <Line className="mt-2.5 w-44" />
+        </div>
+        <div className="mx-auto w-full max-w-[44.5rem] px-3 sm:px-5">
+          <Skeleton className="h-12.5 w-full rounded-2xl" />
+        </div>
+        <div className="basis-0 grow-[1.15]" />
+        <Line className="mx-auto mb-4 w-72 max-w-[80%]" />
       </div>
       <div className="w-[clamp(26rem,38vw,46rem)] shrink-0 border-l border-ink/10 max-xl:hidden">
         <div className="flex h-13 items-center border-b border-ink/10 px-3">
@@ -283,6 +283,11 @@ export function CalendarBones() {
         <Skeleton className="h-10 w-36 rounded-full" />
       </div>
       <div className="mt-4 grid grid-cols-7 overflow-hidden rounded-2xl shadow-card max-lg:hidden">
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} className="flex h-10 items-center border-b border-ink/10 px-3">
+            <Line className="h-3 w-7" />
+          </div>
+        ))}
         {Array.from({ length: 35 }, (_, i) => (
           <div key={i} className={`h-28 border-ink/10 p-2 ${i % 7 ? "border-l" : ""} ${i > 6 ? "border-t" : ""}`}>
             <Skeleton className="size-6 rounded-full" />
@@ -388,7 +393,7 @@ export function SettingsSkeleton() {
 // the nav bar of the landing (its own page draws it, so its loading screen draws it too)
 export function NavSkeleton() {
   return (
-    <div className="mb-4 px-5 sm:mb-8 sm:px-8">
+    <div className="site-bar mb-4 px-5 sm:mb-8 sm:px-8">
       <div className="mx-auto flex h-16 max-w-[var(--page-w,76rem)] items-center">
         <span className="inline-flex items-center gap-2">
           <Mark className="h-6 w-auto" />
@@ -470,7 +475,7 @@ export function TemplateSkeleton() {
 // Resources, legal and the articles: the title across the page, then a contents column beside the text, from lg.
 export function ArticleSkeleton() {
   return (
-    <Busy className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
+    <Busy className="mx-auto min-h-svh max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <div className="max-w-[64rem]">
         <TitleSkeleton />
       </div>
@@ -498,7 +503,7 @@ export function ArticleSkeleton() {
 // About and contact: a title, a lede and two blocks
 export function PageSkeleton() {
   return (
-    <Busy className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
+    <Busy className="mx-auto min-h-svh max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <TitleSkeleton />
       <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-2">
         <Skeleton className="h-48 rounded-card" />

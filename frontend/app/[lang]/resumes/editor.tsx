@@ -326,7 +326,7 @@ function VersionList({ list, restore, flush, t }: History & { flush: () => void;
         {!items && !error && (
           <div aria-hidden className="grid gap-1 p-1">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-10 animate-pulse rounded-xl bg-mist motion-reduce:animate-none" />
+              <div key={i} className="h-10 bone rounded-xl bg-mist" />
             ))}
           </div>
         )}
@@ -1594,7 +1594,7 @@ export function Editor({
                   <Chat log={log} reply={reply} quotes={quotes} takeQuotes={() => setQuotes([])} name={base.profile.name.split(" ")[0]} />
                 ) : (
                   <div aria-hidden className="flex h-full flex-col justify-end p-4">
-                    <div className="h-24 animate-pulse rounded-2xl bg-mist motion-reduce:animate-none" />
+                    <div className="h-24 bone rounded-2xl bg-mist" />
                   </div>
                 )}
               </div>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forgotPassword, login, onSwitch } from "./auth";
+import { cameFrom, forgotPassword, login, onSwitch } from "./auth";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,5 +31,22 @@ describe("signing in", () => {
     as("bia");
     await login("bia@b.co", "x");
     expect(drop).toHaveBeenCalledOnce();
+  });
+});
+
+describe("cameFrom", () => {
+  const at = (redirect_to: string, referrer = "") => {
+    vi.stubGlobal("window", { location: { hostname: "rayume.com", search: `?${new URLSearchParams({ redirect_to })}` } });
+    vi.stubGlobal("document", { referrer });
+    return cameFrom();
+  };
+  it("is the AI app's host for someone connecting one", () => {
+    expect(at(`/connect?${new URLSearchParams({ client_id: "x", redirect_uri: "https://claude.ai/api/mcp/auth_callback" })}`, "https://rayume.com/")).toBe("claude.ai");
+  });
+  it("is the referrer's otherwise", () => {
+    expect(at("/home", "https://www.google.com/search")).toBe("www.google.com");
+    expect(at("/home", "https://rayume.com/")).toBeUndefined();
+    expect(at("/connect?redirect_uri=nonsense")).toBeUndefined();
+    expect(at("//evil.example/connect?redirect_uri=https://claude.ai", "")).toBeUndefined();
   });
 });

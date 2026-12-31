@@ -64,8 +64,8 @@ export function Ask() {
             <p className="mt-3 text-[15px] text-error-text" role="alert">{turn.error}</p>
           ) : (
             <div className="mt-3.5 flex flex-col gap-2" aria-hidden>
-              <span className="h-3.5 w-11/12 max-w-[56ch] animate-pulse rounded-full bg-ink/[0.07] motion-reduce:animate-none" />
-              <span className="h-3.5 w-3/5 max-w-[34ch] animate-pulse rounded-full bg-ink/[0.07] motion-reduce:animate-none" />
+              <span className="h-3.5 w-11/12 max-w-[56ch] bone rounded-full bg-ink/[0.07]" />
+              <span className="h-3.5 w-3/5 max-w-[34ch] bone rounded-full bg-ink/[0.07]" />
             </div>
           )}
         </li>

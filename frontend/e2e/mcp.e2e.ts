@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { chat, connect } from "./chat";
-import { logIn, open } from "./helpers";
+import { logIn, newUser, open } from "./helpers";
 import { api } from "./stack";
 
 // The views Claude and ChatGPT draw beside a tool call (backend/src/backend/mcp_views), in a stand-in for the app
@@ -85,6 +85,7 @@ test("the job search in the chat: a resume sent, news taken back, a date for the
   await again.view.getByRole("button", { name: "Add to my calendar" }).click();
   await expect.poll(() => app.files.at(-1)?.mimeType).toBe("text/calendar");
   await again.view.getByRole("tab", { name: "Calendar" }).click();
+  if (day(3).slice(0, 7) !== day(0).slice(0, 7)) await again.view.getByRole("button", { name: "Next month" }).click(); // the month's last days
   await expect(again.view.getByRole("button", { name: /Interview, Nubank/ })).toBeVisible();
   await again.view.getByRole("tab", { name: "Applications" }).click();
   await again.view.getByRole("button", { name: "Undo" }).click();
@@ -225,3 +226,35 @@ test("on the site: the app shows as connected, and its news on the job can be ta
   await fold.click();
   await expect(page.getByText(/^Revoked /)).toBeVisible();
 });
+
+for (const lang of ["en", "pt-BR"] as const)
+  test(`signing up on the way from an AI app goes back to connecting it (${lang})`, async ({ page, request }) => {
+    const redirect_uri = "https://claude.ai/api/mcp/auth_callback";
+    const { client_id } = await (await request.post(`${api}/oauth/register`, { data: { client_name: "Claude", redirect_uris: [redirect_uri] } })).json();
+    const pt = lang === "pt-BR";
+    await open(page, `/connect?${new URLSearchParams({ client_id, redirect_uri, code_challenge: "a".repeat(43), state: "s" })}${pt ? "&lang=pt-br" : ""}`);
+    await page.getByRole("link", { name: pt ? "Criar uma conta" : "Create an account" }).click();
+    await expect(page).toHaveURL(/\/signup\?redirect_to=/);
+    // a provider's button goes back there too, and says which app
+    const google = page.getByRole("link", { name: /Google/ });
+    await google.evaluate((a) => a.addEventListener("click", (e) => e.preventDefault()));
+    await google.click();
+    const to = new URL((await google.getAttribute("href"))!).searchParams;
+    expect(to.get("redirect_to")).toMatch(/^\/connect\?/);
+    expect(to.get("came_from")).toBe("claude.ai");
+
+    const user = newUser();
+    const sent = page.waitForRequest(/\/auth\/register$/);
+    const next = page.locator("button[type=submit]");
+    await page.locator("[name=email]").fill(user.email);
+    await page.locator("[name=username]").fill(user.username);
+    await next.click();
+    await page.locator("[name=password]").fill(user.password);
+    await page.locator("[name=confirm]").fill(user.password);
+    await next.click();
+    await page.locator("[name=name]").fill(user.name);
+    await next.click();
+    expect((await sent).postDataJSON()).toMatchObject({ came_from: "claude.ai" });
+    await expect(page).toHaveURL(/\/connect\?/);
+    await expect(page.getByRole("heading", { name: /Claude/ })).toBeVisible();
+  });
