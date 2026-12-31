@@ -289,12 +289,49 @@ body {
     outline: 2px solid var(--color-accent-text);
     outline-offset: 3px;
   }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 24%, transparent);
+  }
+  :autofill {
+    transition: background-color 1s 100000s !important;
+  }
   /* no one-word lines: headings balance their lines, text avoids a lone last word */
   h1, h2, h3, h4 {
     text-wrap: balance;
   }
   p, li, figcaption, blockquote {
     text-wrap: pretty;
+  }
+}
+
+@utility bone {
+  contain: paint;
+  animation: bone-in 0.3s ease-out 0.15s backwards;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--color-surface) 75%, transparent) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: sheen 1.8s ease-in-out 0.3s infinite;
+  }
+}
+@utility arrive {
+  animation: bone-in 0.28s ease-out backwards;
+}
+@keyframes bone-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheen {
+  60%,
+  100% {
+    transform: translateX(100%);
   }
 }
 
@@ -535,4 +572,43 @@ body {
   transition-duration: 0.01ms !important;
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
+}
+
+.site-bar {
+  view-transition-name: site-bar;
+}
+.app-side {
+  view-transition-name: app-side;
+}
+.app-bar {
+  view-transition-name: app-bar;
+}
+.app-tabs {
+  view-transition-name: app-tabs;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(site-bar),
+::view-transition-group(app-side),
+::view-transition-group(app-bar),
+::view-transition-group(app-tabs) {
+  z-index: 1;
+  animation-duration: 0.18s;
+}
+::view-transition-old(.page) {
+  animation: page-out 0.09s ease-out both;
+}
+::view-transition-new(.page) {
+  animation: page-in 0.18s ease-out 0.06s both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
 }

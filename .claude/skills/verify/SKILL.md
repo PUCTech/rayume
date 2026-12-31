@@ -8,7 +8,8 @@ Run what the change touches, then use the change itself as a person would. Tests
 ## Set up, once per machine
 
 ```bash
-pg_isready -q -h localhost || service postgresql start   # cloud container with its own Postgres: skip the Docker lines and use psql -h localhost
+pg_isready -q -h localhost || service postgresql start   # cloud container with its own Postgres: skip the Docker lines and make the role and databases yourself:
+# su postgres -c "psql -c \"create role rayume superuser login password 'rayume'\" -c 'create database rayume_e2e owner rayume' -c 'create database rayume_test owner rayume'"
 docker info >/dev/null 2>&1 || (nohup dockerd >/tmp/dockerd.log 2>&1 &)   # cloud container only: Docker isn't started
 timeout 30 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'
 docker compose up -d --wait

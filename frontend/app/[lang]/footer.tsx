@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { copy } from "@/lib/i18n";
 import { Container } from "@/components/site";
@@ -99,7 +100,6 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
           ["Termos", "/legal/terms"],
           ["Cookies", "/legal/cookies"],
           ["Acessibilidade", "/legal/accessibility"],
-          ["Recusar a arbitragem", "/legal/terms#opt-out"],
         ],
       ],
     ],
@@ -168,10 +168,16 @@ function Columns({
   );
 }
 
-function Legal() {
+async function year() {
+  "use cache";
+  cacheLife("days");
+  return new Date().getFullYear();
+}
+
+async function Legal() {
   return (
     <div className="flex flex-col gap-3 border-t border-ink/10 pt-5 text-[13px] text-ink/70 sm:flex-row sm:items-center sm:justify-between">
-      <p>© 2026 Rayume</p>
+      <p>© {await year()} Rayume</p>
       <LangSwitch className="-mx-2" />
     </div>
   );

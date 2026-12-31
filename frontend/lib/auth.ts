@@ -218,6 +218,7 @@ export function refresh(): Promise<User | null> {
 const fresh = () => token && Date.now() < token.until;
 // signed in, as far as this tab already knows (no request)
 export const hasSession = () => !!fresh();
+export const knownUser = () => (fresh() ? token!.user : null);
 
 // who's signed in, refreshing first when the access token is missing or about to expire
 export async function currentUser() {

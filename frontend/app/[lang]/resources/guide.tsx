@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { share } from "../share";
+import { preview, tabTitle } from "./content";
 import { guides } from "./articles";
 import { posts } from "./posts";
 import { ArticlePage } from "./article";
@@ -17,7 +18,7 @@ const at = (slug: string) => {
 export const guideMeta = (slug: string) => async (): Promise<Metadata> => {
   const lang = await getLang();
   const g = guides[lang][at(slug)];
-  return share(`${g.title} · Rayume`, g.description, undefined, lang);
+  return share(tabTitle(g.title, "Rayume"), g.description, preview(g, lang), lang);
 };
 
 export async function Guide({ slug }: { slug: string }) {

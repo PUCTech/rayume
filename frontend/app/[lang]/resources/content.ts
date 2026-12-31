@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { langParam, type Lang } from "../../../lib/i18n";
 
 // The contract between the resources pages (layout, design) and their writing. A guide or a post is data:
 // sections of JSX, in plain elements (p, h3, ul, ol, li, strong, em, a, blockquote, table, code; next/link for
@@ -20,3 +21,7 @@ export type Article = {
   // where a claim comes from: shown at the end, numbered as cited in the text with <Cite n={1} />
   sources?: { title: string; publisher: string; url: string }[];
 };
+
+export const preview = (a: Pick<Article, "slug" | "title">, lang: Lang) => ({ og: `/og/${langParam[lang]}/${a.slug}.jpg`, alt: a.title });
+
+export const tabTitle = (title: string, suffix: string) => (title.length + suffix.length > 62 ? title : `${title} · ${suffix}`);

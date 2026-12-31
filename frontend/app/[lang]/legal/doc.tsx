@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { legal } from "./info";
 import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import { Toc } from "../resources/toc";
@@ -24,9 +23,9 @@ export async function LegalDoc({
   intro,
   summary,
   sections,
-  updated = legal.updated,
+  updated,
 }: {
-  updated?: string;
+  updated: string;
   title: string;
   intro: ReactNode;
   summary: string[];

@@ -14,16 +14,22 @@ export const siteText = copy({
 });
 
 // The image goes along too: openGraph set here replaces the layout's, image included, and wins over an
-// opengraph-image file in the page's own segment. image is a page's own (a template's), the site's banner
-// otherwise: the opengraph-image route and its twitter-image twin.
-type Image = { og: string; x: string; alt: string };
-const banner: Image = { og: "/opengraph-image", x: "/twitter-image", alt: "Rayume: your resume, rewritten for every job" };
-export const share = (title: string, description: string, image = banner, lang: Lang = "en"): Metadata => ({
-  title,
-  description,
-  openGraph: { type: "website", siteName: site, locale: lang === "en" ? "en_US" : "pt_BR", title, description, images: [{ url: image.og, width: 1200, height: 630, alt: image.alt }] },
-  twitter: { card: "summary_large_image", title, description, images: [{ url: image.x, width: 1200, height: 630, alt: image.alt }] },
+// opengraph-image file in the page's own segment. image is a page's own (a guide's, a post's, a template's), or
+// the landing's picture in the page's language (public/og, from scripts/previews.mjs).
+type Image = { og: string; x?: string; alt: string };
+const banner = copy<Image>({
+  en: { og: "/og/en.jpg", alt: "Your resume, rewritten for every job: a pile of resumes, each with the tab of the company it was written for" },
+  "pt-BR": { og: "/og/pt-br.jpg", alt: "Seu currículo, reescrito para cada vaga: uma pilha de currículos, cada um com a aba da empresa para a qual foi escrito" },
 });
+export const share = (title: string, description: string, image: Image | undefined, lang: Lang): Metadata => {
+  const { og, x = og, alt } = image ?? banner[lang];
+  return {
+    title,
+    description,
+    openGraph: { type: "website", siteName: site, locale: lang === "en" ? "en_US" : "pt_BR", title, description, images: [{ url: og, width: 1200, height: 630, alt }] },
+    twitter: { card: "summary_large_image", title, description, images: [{ url: x, width: 1200, height: 630, alt }] },
+  };
+};
 
 // A page's generateMetadata in both languages: export const generateMetadata = shareIn({ en: [title, description], "pt-BR": [...] })
 export const shareIn = (c: Record<Lang, [title: string, description: string]>, image?: Image) => async (): Promise<Metadata> => {

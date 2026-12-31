@@ -111,6 +111,7 @@ The fit score is always `FitMark` (a card, a row) or `FitScore` (the job itself)
 - **Reveals:** fade plus 14px rise, once, 70–90ms apart, on **only a third to a half of the sections**. Headings arrive the same way on every page (fade-up). Pictures don't move on scroll.
 - **One big moment per page.** On the landing it's the peeling page; on pricing, the figures rolling when the length changes. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
+- **Between pages** (`app/[lang]/template.tsx`, `::view-transition` in `globals.css`): the old page fades out in 90ms, the new one in within 240ms, and what both pages share stays still. A bar or sidebar that several pages have gets its own `view-transition-name`.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
 - **Nothing follows the scroll**: no parallax, no pinned scenes.
@@ -214,13 +215,19 @@ Errors, warnings and successes get two shades each, the same split the accent ha
 
 ## 13. Loading skeletons (`app/[lang]/skeletons.tsx`)
 
-Every page has a skeleton with its real frame and spacing, so nothing jumps when the content lands: text and pictures become `mist` bones (`Skeleton`, `components/ui/skeleton.tsx`), pills for lines and buttons, `rounded-xl` letter sheets for resumes. The pulse stops under `prefers-reduced-motion`. Each skeleton is one `role="status"` that says "Loading"; the bones are hidden from screen readers.
+Every page has a skeleton with its real frame and spacing, so nothing jumps when the content lands: text and pictures become `mist` bones (`Skeleton`, `components/ui/skeleton.tsx`), pills for lines and buttons, `rounded-xl` letter sheets for resumes. A bone (the `bone` utility) waits 150ms before it shows, so a fast load never flashes grey, then a light passes over it; the content that replaces it fades in with `arrive`. Neither moves under reduced motion. Each skeleton is one `role="status"` that says "Loading"; the bones are hidden from screen readers.
 
 - **Signed-in pages** show theirs while the session is checked (`app/[lang]/gate.tsx`): signed out, they go to `/login` with a soft `replace` and never draw. Inside the page, a list still loading (resumes, jobs, experience, the profile form) shows its own bones, not "Loading…" text.
 - **`loading.tsx`** in each route group shows the same skeletons on a navigation whose page isn't ready. The static pages arrive complete from their prefetch, so this is mostly for the dynamic ones (`/templates/[id]`, the editor).
 - **Links:** every link to another page on the site is `next/link`; a plain `<a>` is only for other sites, `#section` jumps, files and the API's sign-in.
 
-## 14. Gotchas we hit
+## 14. Link previews and icons
+
+- Every public page has an `og:image` (`share.ts`): `public/og/<lang>.jpg`, the landing's hero, or its own card (a guide, a post, a template). A page that builds its metadata without `share()` loses it, and `e2e/previews.e2e.ts` fails then.
+- When the hero or the sky changes, run `node scripts/previews.mjs [site]` against a running site and commit the pictures. WhatsApp drops a preview over about 600 KB, so they stay JPEGs under 300 KB.
+- WhatsApp, Discord and LinkedIn keep a link's old preview for days. LinkedIn's Post Inspector refreshes its own.
+
+## 15. Gotchas we hit
 
 - A pinned (`sticky`) table column needs an opaque background, and that background paints over neighbouring rows' shadows: the highlighted row's glow lost a rectangle. Pin nothing that sits next to a shadow; on phones, rebuild the table instead.
 - Fixed `max-width` transitions finish early when the guess is bigger than the content. Animate `grid-template-columns: 0fr → 1fr` (or rows) to reach the real size.

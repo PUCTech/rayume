@@ -11,7 +11,7 @@ export const sheetSizes = {
 };
 
 // Warms the browser's cache with every resume picture once a page has loaded and the browser
-// is idle, so /resumes and /templates draw them at once. Plain image requests, no API: the browser picks the
+// is idle (not on a slow or metered connection), so /resumes and /templates draw them at once. Plain image requests, no API: the browser picks the
 // same srcset candidate the page's <Image> would.
 function warmImage(src: string | StaticImageData, sizes: string) {
   const { props } = getImageProps({ src, alt: "", fill: true, sizes });
@@ -23,6 +23,8 @@ function warmImage(src: string | StaticImageData, sizes: string) {
 
 export function Precache() {
   useEffect(() => {
+    const { connection } = navigator as Navigator & { connection?: { saveData: boolean; effectiveType: string } };
+    if (connection?.saveData || (connection && connection.effectiveType !== "4g")) return;
     const warm = () => {
       for (const t of templates) for (const sizes of Object.values(sheetSizes)) warmImage(`/resumes/${t.file}.png`, sizes);
     };

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { share } from "../../../share";
+import { preview, tabTitle } from "../../content";
 import { posts } from "../../posts";
 import { ArticlePage } from "../../article";
 import { ArticleSkeleton } from "../../skeleton";
@@ -25,7 +26,7 @@ const find = async (params: Params) => {
 export async function generateMetadata({ params }: PageProps<"/[lang]/resources/blog/[slug]">): Promise<Metadata> {
   const lang = await getLang();
   const p = posts[lang][await find(params)];
-  return share(`${p.title} · Rayume blog`, p.description, undefined, lang);
+  return share(tabTitle(p.title, "Rayume blog"), p.description, preview(p, lang), lang);
 }
 
 // reading params outside <Suspense> would block the navigation; the posts are prerendered, so the fallback barely shows
