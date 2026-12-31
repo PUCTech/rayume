@@ -166,10 +166,18 @@ export async function signInWithPasskey() {
   return post<Session>("/auth/passkeys/login", { credential: JSON.stringify(credential) }).then((s) => keep(s, "passkey")).then(settle);
 }
 
-// the site this visit came from, by its host alone; undefined for our own pages, a typed address or a site that hides it
+// the /connect request an AI app sent this visitor with, when signing in is a step of it
+export function connecting() {
+  const to = safePath(new URLSearchParams(window.location.search).get("redirect_to") ?? undefined);
+  return to.startsWith("/connect?") ? to : undefined;
+}
+
+// the site this visit came from, by its host alone: the AI app's, for someone connecting one, since it sends no referrer.
+// undefined for our own pages, a typed address or a site that hides it
 export function cameFrom() {
   try {
-    const host = new URL(document.referrer).hostname;
+    const app = new URLSearchParams(connecting()?.split("?")[1]).get("redirect_uri");
+    const host = new URL(app ?? document.referrer).hostname;
     return host === window.location.hostname || !/^[a-z0-9.-]{1,100}$/.test(host) ? undefined : host;
   } catch {}
 }

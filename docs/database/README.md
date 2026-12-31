@@ -273,7 +273,7 @@ What people do in Rayume, for product analysis. One row per action, never update
 
 | Name | `props` |
 |------|---------|
-| `account.created` | `method` (`email`, `github`, `google`, `linkedin`), `language`, `came_from` (a host) |
+| `account.created` | `method` (`email`, `github`, `google`, `linkedin`), `language`, `came_from` (a host: the referrer's, or the AI app's when they signed up to connect one) |
 | `account.deleted`, `onboarding.finished` | |
 | `visit` | at most once a day from each `source` |
 | `experience.added` | `how` (`form`, `ai`, `import`), `count` |
