@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, cameFrom, currentUser, lastWay, leftFor, link, login, logout, needsCode, register, resetPassword, signInUrl, signInWithPasskey, verifyEmail, unsubscribe, type Provider, type User } from "@/lib/auth";
+import { ApiError, cameFrom, connecting, currentUser, lastWay, leftFor, link, login, logout, needsCode, register, resetPassword, signInUrl, signInWithPasskey, verifyEmail, unsubscribe, type Provider, type User } from "@/lib/auth";
 import { afterSignIn, cancelled, passkeysWork } from "@/lib/passkeys";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
@@ -531,7 +531,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
       </form>
       <p className="mt-5 text-[14px] text-ink/70">
         {t.newHere}{" "}
-        <Link href={"/signup"} className="font-medium text-accent-text underline-offset-4 hover:underline">
+        <Link href={redirectTo.startsWith("/connect?") ? `/signup?${new URLSearchParams({ redirect_to: redirectTo })}` : "/signup"} className="font-medium text-accent-text underline-offset-4 hover:underline">
           {t.create}
         </Link>
       </p>
@@ -580,7 +580,10 @@ export function SignupForm() {
   // (undefined until the browser says which). Someone with an account goes back to the template, to use it there
   const picked = useSyncExternalStore(() => () => {}, () => new URLSearchParams(location.search).get("template"), () => undefined);
   const chosen = !!templateOf(picked);
-  const home = chosen ? `/templates/${picked}` : "/home";
+  // sent by an AI app: back to its request, not to onboarding, or the app never gets connected
+  const request = useSyncExternalStore(() => () => {}, connecting, () => undefined);
+  const home = request ?? (chosen ? `/templates/${picked}` : "/home");
+  const signIn = home === "/home" ? "/login" : `/login?${new URLSearchParams({ redirect_to: home })}`;
   useEffect(() => {
     if (chosen) saveOnboarding({ template: picked! });
   }, [chosen, picked]);
@@ -608,7 +611,7 @@ export function SignupForm() {
     setError("");
     try {
       await register({ email: address, password: v.password, username: v.username, name: v.name, language: lang });
-      router.push("/onboarding");
+      router.push(request ?? "/onboarding");
     } catch (e) {
       const detail = e instanceof ApiError && e.status === 409 && e.detail;
       if (detail === "email_taken" && (await login(address, v.password).then(() => true, () => false))) return router.push(home);
@@ -621,7 +624,7 @@ export function SignupForm() {
                 email: (
                   <>
                     {t.emailTaken}{" "}
-                    <Link href={"/login"} className="underline underline-offset-2">
+                    <Link href={signIn} className="underline underline-offset-2">
                       {t.signInInstead}
                     </Link>
                   </>
@@ -669,7 +672,7 @@ export function SignupForm() {
       >
         <div className="-mx-1 min-h-0 overflow-hidden px-1">
           {/* someone who already has an account and signs in here lands on onboarding, which sends them on to their resumes */}
-          <Providers redirectTo="/onboarding" />
+          <Providers redirectTo={request ?? "/onboarding"} />
         </div>
       </div>
 
@@ -754,7 +757,7 @@ export function SignupForm() {
       </form>
       <p className="mt-8 text-[14px] text-ink/70">
         {t.haveOne}{" "}
-        <Link href={chosen ? `/login?${new URLSearchParams({ redirect_to: home })}` : "/login"} className="font-medium text-accent-text underline-offset-4 hover:underline">
+        <Link href={signIn} className="font-medium text-accent-text underline-offset-4 hover:underline">
           {t.signIn}
         </Link>
       </p>
