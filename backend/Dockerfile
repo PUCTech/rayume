@@ -1,6 +1,6 @@
 # API image. Build from backend/:  docker build -t rayume-api backend
 # The root compose.yaml runs it three ways: migrate (alembic upgrade head), api and dispatcher.
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /bin/uv
 
