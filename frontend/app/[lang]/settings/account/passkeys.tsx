@@ -130,8 +130,8 @@ export function Passkeys({ button }: { button: string }) {
       )}
       {list === null && (
         <div className="grid gap-2 px-4 py-3.5">
-          <span className="h-3.5 w-36 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
-          <span className="h-3 w-48 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
+          <span className="h-3.5 w-36 bone rounded-full bg-mist" />
+          <span className="h-3 w-48 bone rounded-full bg-mist" />
         </div>
       )}
       {list === "failed" && <p className="px-4 py-3.5 text-[14px] text-ink/70">{t.noList}</p>}

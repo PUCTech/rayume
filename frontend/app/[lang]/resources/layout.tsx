@@ -9,7 +9,7 @@ export default function ResourcesLayout({ children }: LayoutProps<"/[lang]/resou
       <Refraction />
       <Nav />
       {/* at least a screen tall, so the footer never shows under a loading article for a moment */}
-      <main id="content" tabIndex={-1} className="min-h-svh scroll-mt-20 outline-none">{children}</main>
+      <main id="content" tabIndex={-1} className="flow-root min-h-svh scroll-mt-20 outline-none">{children}</main>
       <Footer />
     </div>
   );

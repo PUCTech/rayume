@@ -162,7 +162,7 @@ export function Profile() {
       <SettingsHeader title={t.title} />
       <main className="max-w-5xl px-5 pb-24 sm:px-8 lg:px-10">
         {me ? (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-10 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
+          <div className="arrive grid grid-cols-[minmax(0,1fr)] gap-10 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
             <Photo me={me} />
             <Form me={asForm(me)} opens={me.preferences?.summary !== false} />
           </div>

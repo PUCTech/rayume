@@ -1,17 +1,7 @@
 import { cacheLife } from "next/cache";
 import { ImageResponse } from "next/og";
-import { Frame, Sheet, contentType, fonts, picture, size } from "@/app/banner";
+import { Frame, Note, Sheet, Title, contentType, fonts, jpeg, picture, served, size } from "@/app/banner";
 import { findTemplate as fetchTemplate } from "../api";
-
-const faces = await fonts();
-
-// Cached, because the built site answers 500 to an image that reads a file uncached (next dev doesn't).
-// A file under public/ only changes with a deploy.
-async function preview(path: string) {
-  "use cache";
-  cacheLife("max");
-  return picture(path).catch(() => null);
-}
 
 // The image route is evaluated during build (to collect its metadata), when the API may not be
 // reachable; findTemplate answers null then, so that never fails the build.
@@ -25,12 +15,12 @@ export async function generateImageMetadata({ params }: { params: Promise<{ id: 
 
 // A template's own preview: its name, what it is, and (for the ones with a render) its real page, upright
 // like a sheet on a desk. An imported template has no render yet, so it shows only its name and credit.
-export default async function Image({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+// Cached, because the built site answers 500 to an image that reads a file uncached (next dev doesn't).
+async function card(id: string) {
+  "use cache";
+  cacheLife("minutes");
   const t = await fetchTemplate(id);
-  if (!t) {
-    return new ImageResponse(<Frame eyebrow="templates" picture={null}>{null}</Frame>, { width: 1200, height: 630, fonts: faces });
-  }
+  if (!t) return jpeg(new ImageResponse(<Frame>{null}</Frame>, { ...size, fonts: await fonts() }));
 
   const facts = [t.layout, t.color, t.density, t.ats ? "ATS-friendly" : null].filter(Boolean).join(" · ");
   // the license by its short name, so the credit stays on one line
@@ -39,16 +29,20 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     ? `By Rayume${license ? ` · ${license}` : ""}`
     : [t.author ? `By ${t.author}` : "", t.source ? `on ${t.source}` : "", license].filter(Boolean).join(" · ");
   // only a same-origin path is a file under public/; anything else gets no picture
-  const src = t.preview_url?.startsWith("/") ? await preview(t.preview_url) : null;
+  const src = t.preview_url?.startsWith("/") ? await picture(t.preview_url).catch(() => null) : null;
 
-  return new ImageResponse(
+  return jpeg(new ImageResponse(
     (
-      <Frame eyebrow="templates" picture={src ? <Sheet src={src} width={440} style={{ right: 80, top: 64 }} /> : null}>
-        <div style={{ display: "flex", fontFamily: "Geist Serif", fontSize: 88, lineHeight: 1.02, letterSpacing: -2.8 }}>{t.name}</div>
-        {facts && <div style={{ display: "flex", marginTop: 22, fontSize: 26, color: "rgba(22, 27, 34, 0.7)" }}>{facts}</div>}
-        {credit && <div style={{ display: "flex", marginTop: 14, fontSize: 22, color: "rgba(22, 27, 34, 0.5)" }}>{credit}</div>}
+      <Frame picture={src && <Sheet src={src} width={440} style={{ right: 80, top: 64 }} />}>
+        <Title room={src ? 560 : undefined}>{t.name}</Title>
+        {facts && <Note>{facts}</Note>}
+        {credit && <div style={{ display: "flex", marginTop: 12, fontSize: 22, color: "rgba(12, 14, 20, 0.65)" }}>{credit}</div>}
       </Frame>
     ),
-    { width: 1200, height: 630, fonts: faces },
-  );
+    { ...size, fonts: await fonts() },
+  ));
+}
+
+export default async function Image({ params }: { params: Promise<{ id: string }> }) {
+  return served(await card((await params).id));
 }

@@ -298,6 +298,7 @@ export function Experience() {
     <div className="text-ink">
       <PageHeader title={t.title}>
         {home && (entries === null || entries.length > 0) && <Languages home={home} value={other ?? home} onChange={show} />}
+        {!home && !failed && <Skeleton className="h-10 w-44 rounded-full pointer-coarse:h-12" />}
         <button type="button" onClick={() => setGithub(true)} className={secondary}>
           <GitHub />
           {t.github}
@@ -604,7 +605,7 @@ function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
   };
 
   return (
-    <div>
+    <div className="arrive">
       <SaveStatus status={saves.status} hint={entries.length ? t.hint : ""} />
       {!entries.length && (
         <div className="mb-6 flex animate-in flex-col items-start gap-5 rounded-2xl bg-ink/[0.035] p-6 fade-in slide-in-from-bottom-2 duration-500 motion-reduce:animate-none sm:flex-row sm:items-center sm:p-8">

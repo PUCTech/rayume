@@ -156,10 +156,10 @@ export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
     <ul aria-busy className="flex flex-col divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
       {Array.from({ length: rows }, (_, i) => (
         <li key={i} className="flex items-center gap-4 px-4 py-4">
-          <span className="size-[22px] shrink-0 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
+          <span className="size-[22px] shrink-0 bone rounded-full bg-mist" />
           <span className="grid flex-1 gap-2">
-            <span className="h-3.5 w-40 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
-            <span className="h-3 w-64 max-w-full animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
+            <span className="h-3.5 w-40 bone rounded-full bg-mist" />
+            <span className="h-3 w-64 max-w-full bone rounded-full bg-mist" />
           </span>
         </li>
       ))}

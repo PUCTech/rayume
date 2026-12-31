@@ -1,5 +1,5 @@
 import { indexed, type Lang } from "../../lib/i18n";
-import type { Article } from "./resources/content";
+import { preview, type Article } from "./resources/content";
 
 // schema.org structured data (JSON-LD) for search engines: the landing, the guides and the posts.
 // Built on the server from our own content only, never user or model text (docs/security/README.md).
@@ -71,8 +71,8 @@ export const articleLd = (a: Article, path: string, trail: Crumb[], lang: Lang) 
         publisher: organization,
         inLanguage: lang,
         mainEntityOfPage: url,
-        // the page's Open Graph image (share.ts's banner)
-        image: `${origin}/opengraph-image`,
+        // the page's Open Graph image
+        image: origin + preview(a, lang).og,
       },
       {
         "@type": "BreadcrumbList",

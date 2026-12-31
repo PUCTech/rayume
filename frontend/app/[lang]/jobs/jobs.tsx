@@ -610,7 +610,7 @@ export function Jobs() {
             {t.noMatch} <q>{query.trim()}</q>
           </p>
         ) : layout === "list" || inPast ? (
-          <ul className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
+          <ul className="arrive divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
             {[...shown]
               .sort((a, b) => lanes.indexOf(laneOf(a)) - lanes.indexOf(laneOf(b)) || b.saved.localeCompare(a.saved))
               .map(row)}
@@ -618,7 +618,7 @@ export function Jobs() {
         ) : (
           <>
             {/* empty columns shrink to their note from xl, so the full ones take the width and their cards wrap */}
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+            <div className="arrive flex flex-col gap-4 xl:flex-row xl:items-start">
               {columns.map((column) => (
                 <div key={column[0]} className={`flex min-w-0 flex-col gap-4 xl:max-h-[max(26rem,calc(100dvh-12rem))] ${shown.some((j) => (column as Lane[]).includes(laneOf(j))) ? "xl:flex-1" : "xl:w-44 xl:shrink-0"}`}>
                   {column.map((lane) => {
@@ -1120,7 +1120,7 @@ function EmptyJobs({ children }: { children: React.ReactNode }) {
     { lane: "applied", title: "Software Engineer", company: "Stripe", logo: "stripe" },
   ];
   return (
-    <div className="grid grid-cols-1 items-center gap-10 rounded-2xl bg-ink/[0.035] p-6 sm:p-10 lg:grid-cols-12 lg:gap-8">
+    <div className="arrive grid grid-cols-1 items-center gap-10 rounded-2xl bg-ink/[0.035] p-6 sm:p-10 lg:grid-cols-12 lg:gap-8">
       <div className="lg:col-span-5">
         <h2 className="font-heading max-w-[18ch] text-[26px] leading-tight tracking-[-0.015em] sm:text-[30px]">{t.emptyTitle}</h2>
         <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-ink/70">{t.none}</p>

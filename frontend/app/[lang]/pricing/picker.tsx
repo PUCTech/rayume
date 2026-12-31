@@ -214,7 +214,7 @@ function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t
           ) : onSale ? (
             <>
               {/* signed in, what the button says waits for the plan */}
-              {mine === undefined && <span aria-hidden className="hidden h-12 animate-pulse rounded-full bg-mist in-data-signed-in:block motion-reduce:animate-none" />}
+              {mine === undefined && <span aria-hidden className="bone hidden h-12 rounded-full bg-mist in-data-signed-in:block" />}
               <div className={mine === undefined ? "in-data-signed-in:hidden" : ""}>
                 <Buy
                   plan={plan}

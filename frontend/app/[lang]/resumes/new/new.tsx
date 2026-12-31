@@ -218,8 +218,8 @@ function Choose({ template }: { template?: string }) {
               <div aria-hidden className="divide-y divide-ink/10">
                 {[0, 1].map((i) => (
                   <div key={i} className="flex items-center gap-3 p-4">
-                    <div className="size-8 animate-pulse rounded-md bg-mist motion-reduce:animate-none" />
-                    <div className="h-3 w-40 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
+                    <div className="size-8 bone rounded-md bg-mist" />
+                    <div className="h-3 w-40 bone rounded-full bg-mist" />
                   </div>
                 ))}
               </div>

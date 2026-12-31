@@ -40,7 +40,7 @@ export function PlanRing() {
   const t = text[lang];
   const { data: plan, error } = usePlan();
   const [open, setOpen] = useState(false);
-  if (!plan) return error ? null : <span aria-hidden className="mx-2 size-5 shrink-0 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />;
+  if (!plan) return error ? null : <span aria-hidden className="mx-2 size-5 shrink-0 bone rounded-full bg-mist" />;
   const rows = [
     { name: t.resumes, used: plan.used, limit: plan.limit },
     { name: t.chat, used: plan.chat.used, limit: plan.chat.limit },

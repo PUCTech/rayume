@@ -104,8 +104,8 @@ function Yours({ slug, name, edition, onPreview, onBusy }: { slug: string; name:
             {!list
               ? [0, 1].map((i) => (
                   <li key={i} aria-hidden className="px-4 py-3.5">
-                    <div className="h-3.5 w-36 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
-                    <div className="mt-2 h-3 w-20 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />
+                    <div className="h-3.5 w-36 bone rounded-full bg-mist" />
+                    <div className="mt-2 h-3 w-20 bone rounded-full bg-mist" />
                   </li>
                 ))
               : list.map((r) => {

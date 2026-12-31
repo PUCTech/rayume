@@ -163,7 +163,7 @@ const Row = ({ p, t, lang }: { p: Payment; t: T; lang: Lang }) => (
   </li>
 );
 
-const bone = "animate-pulse rounded-full bg-mist motion-reduce:animate-none";
+const bone = "bone rounded-full bg-mist";
 const Loading = () => (
   <div aria-busy className={card}>
     <div className={`h-7 w-24 ${bone}`} />
