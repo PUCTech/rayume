@@ -50,7 +50,10 @@ const nextConfig: NextConfig = {
       ],
     }, ...assets];
   },
-  redirects: async () => ["opengraph-image", "twitter-image"].map((old) => ({ source: `/${old}`, destination: "/og/en.jpg", permanent: true })),
+  redirects: async () => [
+    ...["opengraph-image", "twitter-image"].map((old) => ({ source: `/${old}`, destination: "/og/en.jpg", permanent: true })),
+    { source: "/ai", destination: "/resume-mcp", permanent: true },
+  ],
   // The proxy leaves paths with a dot alone, for files. One that is no file (/wp-login.php) would match app/[lang] and
   // answer the home page with a 200, a duplicate to search engines: once files are checked, send it to a page that isn't there.
   async rewrites() {

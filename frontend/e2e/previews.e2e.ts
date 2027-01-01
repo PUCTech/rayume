@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-const pages = ["/", "/pricing", "/templates", "/templates/jake", "/resources", "/resources/resume-guide", "/resources/blog", "/resources/blog/english-resume-brazilian-applicants", "/docs", "/about", "/contact", "/legal/privacy", "/legal/terms", "/login", "/signup"];
+const pages = ["/", "/pricing", "/resume-mcp", "/templates", "/templates/jake", "/resources", "/resources/resume-guide", "/resources/blog", "/resources/blog/english-resume-brazilian-applicants", "/docs", "/about", "/contact", "/legal/privacy", "/legal/terms", "/login", "/signup"];
 
 const meta = (html: string, name: string) => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`))?.[1];
 const here = (url: string) => new URL(url).pathname;

@@ -526,3 +526,16 @@ export function PricingSkeleton() {
     </Busy>
   );
 }
+
+export function ResumeMcpSkeleton() {
+  return (
+    <Busy>
+      <div className="mx-auto max-w-7xl px-5 pb-20 pt-22 sm:px-8 lg:pt-30">
+        <Skeleton className="h-28 w-full max-w-2xl rounded-xl" />
+        <Line className="mt-5 w-full max-w-lg" />
+        <Skeleton className="mt-8 h-12 w-40 rounded-full" />
+        <Skeleton className="mt-10 h-[52rem] rounded-2xl lg:mt-14 lg:h-[42rem]" />
+      </div>
+    </Busy>
+  );
+}

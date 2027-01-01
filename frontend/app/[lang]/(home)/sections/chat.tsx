@@ -71,6 +71,31 @@ const apps = [
 const HOLDS = [1000, 1000, 1900, 800, 800, 1700, 900, 800, 3400];
 
 export function Chat() {
+  const t = text[useLang()];
+  return (
+    <Chapter ground="left" id="ai-apps" labelledBy="chat-title">
+      <Statement id="chat-title" rest={t.rest}>
+        {t.title}
+      </Statement>
+      <ChatWindow className="mt-10 md:mt-16" />
+      <ConnectApp className="mt-8" />
+    </Chapter>
+  );
+}
+
+export function ConnectApp({ className = "" }: { className?: string }) {
+  const t = text[useLang()];
+  return (
+    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
+      <ButtonLink href="/docs/connect" size="lg">
+        {t.connect}
+      </ButtonLink>
+      <Address t={t} />
+    </div>
+  );
+}
+
+export function ChatWindow({ className = "" }: { className?: string }) {
   const lang = useLang();
   const t = text[lang];
   const { ref, still, step } = useSteps<HTMLDivElement>(HOLDS);
@@ -80,86 +105,73 @@ export function Chat() {
   const view = beat === 2 ? turn : turn - 1;
 
   return (
-    <Chapter ground="left" id="ai-apps" labelledBy="chat-title">
-      <Statement id="chat-title" rest={t.rest}>
-        {t.title}
-      </Statement>
-
-      <div ref={ref} role="img" aria-label={t.alt} className="mt-10 md:mt-16">
-        <div aria-hidden className="grid h-[52rem] grid-rows-[1fr_20rem] md:grid-rows-[1fr_24rem] overflow-hidden rounded-2xl bg-surface shadow-float lg:h-[42rem] lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:grid-rows-1">
-          <div className="flex min-h-0 flex-col">
-            <div className="flex h-14 shrink-0 items-center gap-1 px-4 md:px-6">
-              {apps.map(([file, name], i) => (
-                <span key={file} className={`flex h-9 items-center gap-2 rounded-full px-3 text-[14px] font-medium ${i ? "text-ink/65" : "bg-ink/[0.06]"}`}>
-                  <BrandLogo src={`/logos/apps/${file}.svg`} color={file === "claude" ? "#D97757" : "var(--color-ink)"} size={16} />
-                  {name}
-                </span>
-              ))}
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col justify-end gap-5 overflow-hidden px-5 pb-5 [mask-image:linear-gradient(transparent,black_7%)] md:px-8">
-              <AnimatePresence initial={false}>
-                {t.turns.slice(0, turn + 1).map((m, i) => {
-                  const live = i === turn;
-                  const phase = live ? beat : 2;
-                  return (
-                    <motion.div key={i} layout={still ? false : "position"} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={quick} className="space-y-4">
-                      <p className="ml-auto w-fit max-w-[88%] rounded-2xl bg-accent-deep px-4 py-2.5 text-[15px] leading-6 text-white md:text-[16px]">
-                        <Typed text={m.ask} on={phase === 0} still={still || phase > 0} ms={14} />
-                      </p>
-                      {phase > 0 && (
-                        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={quick} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-ink/70">
-                          <span className="flex items-center gap-1.5 font-medium text-ink">
-                            <Mark className="h-3.5 w-auto" /> Rayume
-                          </span>
-                          {m.did.map((d, k) => (
-                            <motion.span key={d} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ ...quick, delay: still || phase > 1 ? 0 : k * 0.24 }} className="flex items-center gap-1.5">
-                              {phase > 1 || k < m.did.length - 1 ? <Check weight="bold" className="size-3 text-success-text" /> : <CircleNotch className="size-3 animate-spin motion-reduce:animate-none" />}
-                              {d}
-                            </motion.span>
-                          ))}
-                        </motion.div>
-                      )}
-                      {phase > 1 && (
-                        <p className="max-w-[48ch] text-[15px] leading-[1.6] md:text-[16px]">
-                          {m.said.split(" ").map((w, k) => (
-                            <motion.span key={k} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={still ? { duration: 0 } : { duration: 0.18, delay: k * 0.022 }}>
-                              {w}{" "}
-                            </motion.span>
-                          ))}
-                        </p>
-                      )}
-                    </motion.div>
-                  );
-                })}
-              </AnimatePresence>
-            </div>
-            <div className="mx-5 mb-5 flex h-12 shrink-0 items-center justify-between rounded-full bg-mist pl-5 pr-1.5 text-[15px] text-ink/60 max-lg:hidden md:mx-8 md:mb-8">
-              {t.reply}
-              <span className="grid size-9 place-items-center rounded-full bg-ink text-on-ink">
-                <ArrowUp weight="bold" className="size-4" />
+    <div ref={ref} role="img" aria-label={t.alt} className={className}>
+      <div aria-hidden className="grid h-[52rem] grid-rows-[1fr_20rem] md:grid-rows-[1fr_24rem] overflow-hidden rounded-2xl bg-surface shadow-float lg:h-[42rem] lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:grid-rows-1">
+        <div className="flex min-h-0 flex-col">
+          <div className="flex h-14 shrink-0 items-center gap-1 px-4 md:px-6">
+            {apps.map(([file, name], i) => (
+              <span key={file} className={`flex h-9 items-center gap-2 rounded-full px-3 text-[14px] font-medium ${i ? "text-ink/65" : "bg-ink/[0.06]"}`}>
+                <BrandLogo src={`/logos/apps/${file}.svg`} color={file === "claude" ? "#D97757" : "var(--color-ink)"} size={16} />
+                {name}
               </span>
-            </div>
+            ))}
           </div>
-
-          <div className="relative min-h-0 overflow-hidden bg-[linear-gradient(160deg,var(--color-wash),var(--color-sky))]">
+          <div className="flex min-h-0 flex-1 flex-col justify-end gap-5 overflow-hidden px-5 pb-5 [mask-image:linear-gradient(transparent,black_7%)] md:px-8">
             <AnimatePresence initial={false}>
-              {view < 0 ? null : (
-                <motion.div key={view} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={still ? { duration: 0 } : { duration: 0.45, ease }} className="absolute inset-0">
-                  {view < 2 ? <Sheet lang={lang} version={view + 1} label={t.shown[view]} /> : <Thursday t={t} still={still} />}
-                </motion.div>
-              )}
+              {t.turns.slice(0, turn + 1).map((m, i) => {
+                const live = i === turn;
+                const phase = live ? beat : 2;
+                return (
+                  <motion.div key={i} layout={still ? false : "position"} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={quick} className="space-y-4">
+                    <p className="ml-auto w-fit max-w-[88%] rounded-2xl bg-accent-deep px-4 py-2.5 text-[15px] leading-6 text-white md:text-[16px]">
+                      <Typed text={m.ask} on={phase === 0} still={still || phase > 0} ms={14} />
+                    </p>
+                    {phase > 0 && (
+                      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={quick} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-ink/70">
+                        <span className="flex items-center gap-1.5 font-medium text-ink">
+                          <Mark className="h-3.5 w-auto" /> Rayume
+                        </span>
+                        {m.did.map((d, k) => (
+                          <motion.span key={d} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ ...quick, delay: still || phase > 1 ? 0 : k * 0.24 }} className="flex items-center gap-1.5">
+                            {phase > 1 || k < m.did.length - 1 ? <Check weight="bold" className="size-3 text-success-text" /> : <CircleNotch className="size-3 animate-spin motion-reduce:animate-none" />}
+                            {d}
+                          </motion.span>
+                        ))}
+                      </motion.div>
+                    )}
+                    {phase > 1 && (
+                      <p className="max-w-[48ch] text-[15px] leading-[1.6] md:text-[16px]">
+                        {m.said.split(" ").map((w, k) => (
+                          <motion.span key={k} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={still ? { duration: 0 } : { duration: 0.18, delay: k * 0.022 }}>
+                            {w}{" "}
+                          </motion.span>
+                        ))}
+                      </p>
+                    )}
+                  </motion.div>
+                );
+              })}
             </AnimatePresence>
           </div>
+          <div className="mx-5 mb-5 flex h-12 shrink-0 items-center justify-between rounded-full bg-mist pl-5 pr-1.5 text-[15px] text-ink/60 max-lg:hidden md:mx-8 md:mb-8">
+            {t.reply}
+            <span className="grid size-9 place-items-center rounded-full bg-ink text-on-ink">
+              <ArrowUp weight="bold" className="size-4" />
+            </span>
+          </div>
+        </div>
+
+        <div className="relative min-h-0 overflow-hidden bg-[linear-gradient(160deg,var(--color-wash),var(--color-sky))]">
+          <AnimatePresence initial={false}>
+            {view < 0 ? null : (
+              <motion.div key={view} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={still ? { duration: 0 } : { duration: 0.45, ease }} className="absolute inset-0">
+                {view < 2 ? <Sheet lang={lang} version={view + 1} label={t.shown[view]} /> : <Thursday t={t} still={still} />}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
-
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        <ButtonLink href="/docs/connect" size="lg">
-          {t.connect}
-        </ButtonLink>
-        <Address t={t} />
-      </div>
-    </Chapter>
+    </div>
   );
 }
 

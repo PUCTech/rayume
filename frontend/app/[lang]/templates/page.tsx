@@ -10,8 +10,8 @@ import { gallery as text } from "./words";
 
 
 export const generateMetadata = shareIn({
-  en: ["Templates · Rayume", "LaTeX resume templates that take your own resume in one click, each shown filled in with a real one."],
-  "pt-BR": ["Modelos · Rayume", "Modelos de currículo em LaTeX que recebem o seu em um clique, cada um mostrado com um currículo de verdade."],
+  en: ["LaTeX resume templates · Rayume", "Resume templates in LaTeX that take your own resume in one click, each shown filled in with a real one. No LaTeX to write."],
+  "pt-BR": ["Modelos de currículo em LaTeX · Rayume", "Modelos em LaTeX que recebem o seu currículo em um clique, cada um mostrado com um currículo de verdade. Sem escrever LaTeX."],
 });
 
 

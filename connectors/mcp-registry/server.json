@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.PUCTech/rayume",
+  "title": "Rayume",
+  "description": "Tailor your resume to each job, see every change, and track what you sent. English and Portuguese.",
+  "version": "1.0.0",
+  "websiteUrl": "https://rayume.com/resume-mcp",
+  "icons": [
+    { "src": "https://rayume.com/apple-icon", "mimeType": "image/png", "sizes": ["180x180"] }
+  ],
+  "repository": {
+    "url": "https://github.com/PUCTech/rayume",
+    "source": "github",
+    "id": "1424649177"
+  },
+  "remotes": [
+    { "type": "streamable-http", "url": "https://api.rayume.com/mcp" }
+  ]
+}

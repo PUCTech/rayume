@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { open } from "./helpers";
 
 // design rule: never scroll sideways; on phones the hero fits the first screen
-for (const path of ["/", "/templates", "/pricing", "/legal", "/login", "/signup"]) {
+for (const path of ["/", "/templates", "/templates/jake", "/pricing", "/resume-mcp", "/legal", "/login", "/signup"]) {
   test(`${path} has no sideways scroll on a phone`, async ({ page }) => {
     await open(page, path);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
