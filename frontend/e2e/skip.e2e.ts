@@ -27,7 +27,7 @@ async function skips(page: Page, path: string, lang: keyof typeof names) {
 for (const lang of ["en", "pt-BR"] as const) {
   test(`the keyboard skips the site's menu in ${lang}`, async ({ page }) => {
     await open(page, `/?lang=${lang.toLowerCase()}`);
-    for (const path of ["/", "/about", "/templates", "/pricing", "/legal/accessibility", "/resources", "/docs"]) await skips(page, path, lang);
+    for (const path of ["/", "/about", "/templates", "/pricing", "/resume-mcp", "/legal/accessibility", "/resources", "/docs"]) await skips(page, path, lang);
   });
 
   test(`the keyboard skips the app's menu in ${lang}`, async ({ page }) => {

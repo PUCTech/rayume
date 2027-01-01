@@ -24,7 +24,7 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
           ["Pricing", "/pricing"],
           ["Browser extension", "/#extension"],
           ["Job tailoring", "/#tailoring"],
-          ["Use with your AI", "/#ai-apps"],
+          ["Use with your AI", "/resume-mcp"],
         ],
       ],
       [
@@ -71,7 +71,7 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
           ["Preços", "/pricing"],
           ["Extensão do navegador", "/#extension"],
           ["Currículo para cada vaga", "/#tailoring"],
-          ["Usar com a sua IA", "/#ai-apps"],
+          ["Usar com a sua IA", "/resume-mcp"],
         ],
       ],
       [

@@ -118,6 +118,7 @@ Rayume never reads anyone's email and holds no access to it. The user's own AI a
 
 - **ChatGPT** takes a ZIP: [`connectors/chatgpt/`](../../connectors/chatgpt/), zipped from inside. It holds the listing and the review cases, so a change there needs a new `version` and a new upload. `OPENAI_APPS_CHALLENGE` on Render is the domain token its page gives.
 - **Claude** takes a form, at `claude.ai/directory/manage`.
+- **The MCP registry** takes [`connectors/mcp-registry/server.json`](../../connectors/mcp-registry/server.json): a change there needs a new `version`, and merging it publishes it (`mcp-registry.yml`, signed in as this repository, with no secret).
 - **No tool or view sells.** OpenAI refuses plans, prices, upgrades and links to a page that sells. `get_plan` says what the user has, nothing more.
 - **A changed tool is scanned again** by both, and ChatGPT keeps serving the old definition while it is held.
 

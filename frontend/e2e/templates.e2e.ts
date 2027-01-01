@@ -93,6 +93,17 @@ test("the gallery lists only templates Rayume can fill, and another's own page s
   expect(await (await page.request.get("/sitemap.xml")).text()).toContain("/templates/sample-only-cv");
 });
 
+test("a template's page leads to similar ones Rayume fills and to other LaTeX, in both languages", async ({ page }) => {
+  for (const [query, similar, more] of [["", "Similar templates that take your resume", "More LaTeX to edit yourself"], ["?lang=pt-br", "Modelos parecidos que recebem o seu currículo", "Mais LaTeX para você editar"]]) {
+    await open(page, `/templates/jake${query}`);
+    await expect(page.getByRole("region", { name: similar }).getByRole("link")).toHaveCount(4);
+    await expect(page.getByRole("region", { name: more }).getByRole("link", { name: /Sample Only CV/ })).toHaveAttribute("href", "/templates/sample-only-cv");
+  }
+  await page.getByRole("region", { name: "Modelos parecidos que recebem o seu currículo" }).getByRole("link").first().click();
+  await expect(page).not.toHaveURL(/\/jake/);
+  await expect(page).toHaveTitle(/modelo de currículo em LaTeX · Rayume$/);
+});
+
 const mine = (page: Page) => page.getByRole("img", { name: /^Your resume in the/ });
 // the templates typeset from here on
 function typesets(page: Page) {

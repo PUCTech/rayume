@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { share } from "../../share";
 import Link from "next/link";
 import { TemplateDetail } from "../detail";
+import { Similar } from "../similar";
 import { getTemplate } from "../api";
 import { copy, } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
@@ -9,14 +10,14 @@ import { label } from "../labels";
 
 const text = copy({
   en: {
-    title: (name: string) => `${name} · Rayume templates`,
+    title: (name: string) => `${name}${/template/i.test(name) ? (/latex/i.test(name) ? "" : " in LaTeX") : ", a LaTeX resume template"} · Rayume`,
     description: (name: string, layout: string | null, by: string | null) =>
       `${name}, ${layout ? `a ${layout.toLowerCase()} ` : "a "}LaTeX resume template${by ? ` by ${by}` : ""}, shown filled in with a real resume. Make yours with Rayume.`,
     alt: (name: string) => `The ${name} resume template, filled in with a real resume, on Rayume`,
     all: "All templates",
   },
   "pt-BR": {
-    title: (name: string) => `${name} · Modelos do Rayume`,
+    title: (name: string) => `${name}, modelo de currículo em LaTeX · Rayume`,
     description: (name: string, layout: string | null, by: string | null) =>
       `${name}, um modelo de currículo em LaTeX${layout ? ` de ${layout.toLowerCase()}` : ""}${by ? ` por ${by}` : ""}, preenchido com um currículo de verdade. Faça o seu com o Rayume.`,
     alt: (name: string) => `O modelo de currículo ${name}, preenchido com um currículo de verdade, no Rayume`,
@@ -54,6 +55,7 @@ export default async function TemplatePage({ params }: PageProps<"/[lang]/templa
       <div className="mt-4 overflow-hidden rounded-2xl bg-paper shadow-float lg:h-[calc(100vh-10rem)]">
         <TemplateDetail params={params} />
       </div>
+      <Similar params={params} lang={lang} />
     </div>
   );
 }

@@ -83,6 +83,9 @@ test("the internal and old paths redirect, and an unknown one is a 404", async (
   expect(old.status()).toBe(308);
   expect(old.headers().location).toMatch(/\/legal\/terms\?lang=pt-br$/);
   expect((await request.get("/pt-br/nope")).status()).toBe(404);
+  const ai = await request.get("/ai?lang=pt-br", { maxRedirects: 0 });
+  expect(ai.status()).toBe(308);
+  expect(ai.headers().location).toMatch(/\/resume-mcp\?lang=pt-br$/);
 });
 
 test("each language names one address for search engines, English the bare one", async ({ request }) => {
