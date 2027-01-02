@@ -19,33 +19,43 @@ from .config import settings
 from .models import Payment, User
 
 Paid = Literal["plus", "pro"]
+Currency = Literal["brl", "eur", "usd"]
 
 
 class Plan(NamedTuple):
     tailored: int  # resumes a calendar month
     chat: int
-    monthly: int  # one month alone, in centavos
+
+
+class Price(NamedTuple):
+    monthly: int  # one month alone, in cents
     less: int  # off every month, for each month after the first
 
 
 # frontend/app/[lang]/pricing/plans.ts shows the same numbers; test_plans.py fails when they differ
-PLANS = {"free": Plan(10, 50, 0, 0), "plus": Plan(100, 400, 2490, 100), "pro": Plan(300, 1000, 4990, 200)}
+PLANS = {"free": Plan(10, 50), "plus": Plan(100, 400), "pro": Plan(300, 1000)}
+PRICES: dict[Paid, dict[Currency, Price]] = {
+    "plus": {"brl": Price(2490, 100), "eur": Price(999, 40), "usd": Price(999, 40)},
+    "pro": {"brl": Price(4990, 200), "eur": Price(1999, 80), "usd": Price(1999, 80)},
+}
 MONTHS = 6
 # what one paid month lasts: the longest a month can be, so nobody gets less than the calendar would give them
 MONTH = timedelta(days=31)
 DAY = timedelta(days=1)
-LEAST = 100  # centavos: Stripe takes no payment of zero. plans.ts has it too
+LEAST = 100  # cents, in any currency: Stripe takes no payment of zero. plans.ts has it too
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 STRIPE_VERSION = "2026-12-16.endive"
 TOLERANCE = 300  # seconds a signed webhook stays good for, Stripe's own default
 
 
-def price(plan: Paid, months: int, had: int = 0) -> int:
+def price(plan: Paid, months: int, had: int = 0, currency: Currency = "brl") -> int:
     """Months added to the `had` a person already has cost what they would have if all were bought together. Past
     MONTHS, a month costs what it does at MONTHS."""
     # shortcut: refunding the first months leaves the added ones at this price. The Terms let us stop selling to who abuses it; add a block when someone does
+    each = PRICES[plan][currency]
+
     def whole(n: int) -> int:
-        return (PLANS[plan].monthly - PLANS[plan].less * (min(n, MONTHS) - 1)) * n
+        return (each.monthly - each.less * (min(n, MONTHS) - 1)) * n
     return whole(had + months) - whole(had)
 
 
@@ -56,7 +66,7 @@ def month(now: datetime) -> tuple[datetime, datetime]:
 
 
 def time_left(payments: Iterable[Payment], now: datetime) -> tuple[dict[Paid, timedelta], float, dict[Paid, int]]:
-    """What's left of each plan, what the Plus in it cost, in centavos, and the months of each bought since it last ran
+    """What's left of each plan, what the Plus in it cost, in cents, and the months of each bought since it last ran
     out. Pro runs first and Plus waits for it.
 
     A Pro bought with credit uses up the Plus that paid for it. When that Plus is no longer there (refunded, or already
@@ -102,7 +112,7 @@ def paid(db: Session, user: User) -> list[Payment]:
 
 
 def credit(db: Session, user: User) -> int:
-    """What the whole days left of Plus take off a Pro, at what was paid for them, in centavos. Six hours are left out:
+    """What the whole days left of Plus take off a Pro, at what was paid for them, in cents. Six hours are left out:
     Stripe's page is open for five, and the days have to be there when the payment lands."""
     left, worth, _ = time_left(paid(db, user), datetime.now(timezone.utc))
     days = max(0, (left["plus"] - timedelta(hours=6)) // DAY)
@@ -122,6 +132,13 @@ def periods(db: Session, user: User) -> list[tuple[Paid, datetime, int]]:
     return out
 
 
+def running_currency(db: Session, user: User) -> Currency | None:
+    payments = paid(db, user)
+    if not any(time_left(payments, datetime.now(timezone.utc))[0].values()):
+        return None
+    return max(payments, key=lambda p: p.paid_at).currency
+
+
 def start_checkout(payment: Payment, user: User) -> str:
     """The address of Stripe's page for this payment. Needs no database connection. httpx.HTTPError when Stripe fails."""
     pt, name = user.language == "pt-BR", payment.plan.capitalize()
@@ -139,12 +156,12 @@ def start_checkout(payment: Payment, user: User) -> str:
     }, data={
         "mode": "payment",
         "line_items[0][quantity]": 1,
-        "line_items[0][price_data][currency]": "brl",
+        "line_items[0][price_data][currency]": payment.currency,
         "line_items[0][price_data][unit_amount]": payment.amount,
         "line_items[0][price_data][product_data][name]": f"Rayume {name}, {payment.months} {unit}",
         "line_items[0][price_data][product_data][description]": about,
         "line_items[0][price_data][product_data][images][0]": f"{site}/pricing/play.webp",
-        "adaptive_pricing[enabled]": "false",  # always in reais, or the amount wouldn't match ours
+        "adaptive_pricing[enabled]": "false",  # no conversion by Stripe, or the amount wouldn't match ours
         "customer_email": user.email,
         "locale": user.language,
         "client_reference_id": payment.public_id,
@@ -183,7 +200,7 @@ def apply(db: Session, kind: str, data: dict) -> tuple[Payment | None, str]:
     open_ = was in ("pending", "processing", "failed", "expired")
 
     if kind in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
-        if (data.get("amount_total"), data.get("currency")) != (payment.amount, "brl"):
+        if (data.get("amount_total"), data.get("currency")) != (payment.amount, payment.currency):
             return payment, "mismatch"
         payment.stripe_payment_intent = intent
         if data.get("payment_status") != "paid":

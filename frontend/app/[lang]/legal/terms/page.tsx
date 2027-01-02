@@ -77,7 +77,7 @@ const sections = (onSale: boolean): Section[] => [
               <>
                 <p>
                   The free plan has every feature. A paid plan raises two monthly limits: how many resumes Rayume&apos;s AI writes or tailors for you, and how many messages it answers in the home page&apos;s chat. The{" "}
-                  <Link href="/pricing">Pricing page</Link> shows each plan&apos;s limits and its full price, in Brazilian reais, before you pay.
+                  <Link href="/pricing">Pricing page</Link> shows each plan&apos;s limits and its full price, in the currency you pay in, before you pay.
                 </p>
                 <p>Paid plans are sold by {legal.owner}.</p>
                 <ul>
@@ -86,8 +86,8 @@ const sections = (onSale: boolean): Section[] => [
                     free plan with everything in it.
                   </li>
                   <li>
-                    <strong>When it starts.</strong> When Stripe, who takes the payment, confirms it. More months of a plan are added after the ones you have. If you buy Pro
-                    during Plus, Pro starts right away. The whole days left of your Plus come off its price, at what you paid for them, and are used up. You always pay at least R$ 1, and
+                    <strong>When it starts.</strong> When Stripe, who takes the payment, confirms it. More months of a plan are added after the ones you have, in the currency you paid those in. If you buy Pro
+                    during Plus, Pro starts right away. The whole days left of your Plus come off its price, at what you paid for them, and are used up. You always pay at least 1 (R$ 1, €1 or US$1), and
                     Plus worth more than that waits until Pro ends. If that Plus is refunded later, the part of Pro it paid for ends with it.
                   </li>
                   <li>

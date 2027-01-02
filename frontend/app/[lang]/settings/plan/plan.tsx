@@ -5,7 +5,7 @@ import { ButtonLink } from "@/components/site";
 import { copy, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { legal } from "../../legal/info";
-import { brl } from "../../pricing/plans";
+import { money } from "../../pricing/plans";
 import { usePlan } from "../../resumes/store";
 import { SettingsHeader, group, settingsMain } from "../frame";
 
@@ -157,7 +157,7 @@ const Row = ({ p, t, lang }: { p: Payment; t: T; lang: Lang }) => (
       <span className="mt-0.5 block text-[13px] text-ink/70">{planDay(p.paid_at ?? p.created_at, lang, true)}</span>
     </span>
     <span className="text-right">
-      <span className="block text-[15px] tabular-nums leading-[22px]">{brl(p.amount)}</span>
+      <span className="block text-[15px] tabular-nums leading-[22px]">{money(p.amount, p.currency ?? "brl", lang)}</span>
       <span className="mt-0.5 block text-[13px] text-ink/70">{t.status[p.status]}</span>
     </span>
   </li>

@@ -1,6 +1,7 @@
 // The browser's side of the bearer routes (docs/backend/api.md). Requests go through lib/auth.ts's authed
 // (bearer token, refreshed as needed); signed out, the page goes to sign-in and comes back.
 import { authed, ApiError, type Link } from "./auth";
+import type { Currency } from "@/app/[lang]/pricing/plans";
 import { copy, intl, pageLang, type Lang } from "./i18n";
 
 export { ApiError };
@@ -147,8 +148,8 @@ export const toPdf = (template: string, tex: string) => typesetPdf(template, tex
 
 // The user's plan (GET /me/plan). credit is what the days left of Plus take off a Pro, in centavos. limit and left are null while the plans aren't on sale: nothing is limited then.
 export type PaidPlan = "plus" | "pro";
-export type Payment = { public_id: string; plan: PaidPlan; months: number; amount: number; status: "pending" | "processing" | "paid" | "failed" | "expired" | "refunded" | "disputed"; created_at: string; paid_at: string | null };
-export type MyPlan = { on_sale: boolean; plan: "free" | PaidPlan; periods: { plan: PaidPlan; until: string; months?: number }[]; limit: number | null; used: number; left: number | null; chat: { limit: number | null; used: number; left: number | null }; credit?: number; resets_at: string; payments: Payment[] };
+export type Payment = { public_id: string; plan: PaidPlan; months: number; amount: number; currency?: Currency; status: "pending" | "processing" | "paid" | "failed" | "expired" | "refunded" | "disputed"; created_at: string; paid_at: string | null };
+export type MyPlan = { on_sale: boolean; plan: "free" | PaidPlan; periods: { plan: PaidPlan; until: string; months?: number }[]; limit: number | null; used: number; left: number | null; chat: { limit: number | null; used: number; left: number | null }; credit?: number; currency?: Currency | null; resets_at: string; payments: Payment[] };
 
 // "January 1": a day of a plan, where its months are counted
 export const planDay = (at: string | number, lang: Lang, year = false) =>

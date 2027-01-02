@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button, ButtonLink, Container, Reveal, ease, pageTitle, useStill } from "@/components/site";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Bell, Briefcase, ChartBar, Check, CheckCircle, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
 import { api, planDay, say, type MyPlan } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
-import { LEAST, MONTHS, brl, plans, saved, total, type Plan } from "./plans";
+import { LEAST, MONTHS, money, plans, prices, saved, total, type Currency, type Plan } from "./plans";
 import { Ladder } from "./ladder";
 import { Months } from "./months";
 import { PageSky } from "../page-sky";
@@ -36,14 +37,14 @@ function useMine(onSale: boolean) {
 }
 
 // What someone pays for these months: added ones are priced with those they have, and what's left of Plus comes off Pro
-function offer(plan: Plan, months: number, mine?: MyPlan | null) {
+function offer(plan: Plan, months: number, currency: Currency, mine?: MyPlan | null) {
   const had = mine?.periods.find((p) => p.plan === plan)?.months ?? 0;
-  const full = total(plan, months, had);
+  const full = total(plan, months, currency, had);
   const credit = plan === "pro" ? Math.min(mine?.credit ?? 0, full - LEAST) : 0;
-  return { sum: full - credit, each: Math.round((full - credit) / months), credit, off: saved(plan, months, had) };
+  return { sum: full - credit, each: Math.round((full - credit) / months), credit, off: saved(plan, months, currency, had) };
 }
 
-export function Pricing({ onSale, seller }: { onSale: boolean; seller: string }) {
+export function Pricing({ onSale, seller, region }: { onSale: boolean; seller: string; region: Promise<Currency> }) {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
   const [left, setLeft] = useState(false);
@@ -78,17 +79,9 @@ export function Pricing({ onSale, seller }: { onSale: boolean; seller: string })
           </div>
         </Container>
         <Container className="mt-5 sm:mt-8 lg:mt-10">
-          <div className="overflow-hidden rounded-2xl bg-surface shadow-float">
-            <div className="border-b border-ink/10 p-4 sm:px-8 sm:py-5 lg:pr-5">
-              <Months legend={t.legend} label={(n) => `${n} ${t.month(n)}`} months={months} pick={setMonths} />
-              <Prices t={t} months={months} mine={mine} />
-            </div>
-            <div className="grid grid-cols-1 divide-y divide-ink/10 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-              {(Object.keys(plans) as Plan[]).map((plan) => (
-                <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} mine={mine} />
-              ))}
-            </div>
-          </div>
+          <Suspense fallback={<Skeleton className="h-[98rem] rounded-2xl sm:h-[92rem] lg:h-[45rem]" />}>
+            <Sheet t={t} months={months} pick={setMonths} onSale={onSale} mine={mine} region={region} />
+          </Suspense>
           {onSale && (
             <p className="mt-5 text-center text-[14px] text-ink/70">
               {t.fine}{" "}
@@ -101,22 +94,51 @@ export function Pricing({ onSale, seller }: { onSale: boolean; seller: string })
           <Campus t={t.campus} />
         </Container>
       </section>
-      <Ladder months={months} />
+      <Suspense fallback={<Container className="py-20 lg:py-28"><Skeleton className="h-[40rem] rounded-2xl lg:h-96" /></Container>}>
+        <List months={months} mine={mine} region={region} />
+      </Suspense>
     </>
   );
 }
 
+const useCurrency = (region: Promise<Currency>, mine?: MyPlan | null) => {
+  const here = use(region);
+  return mine?.currency ?? here;
+};
+
+function List({ months, mine, region }: { months: number; mine?: MyPlan | null; region: Promise<Currency> }) {
+  return <Ladder months={months} currency={useCurrency(region, mine)} />;
+}
+
+function Sheet({ t, months, pick, onSale, mine, region }: { t: T; months: number; pick: (n: number) => void; onSale: boolean; mine?: MyPlan | null; region: Promise<Currency> }) {
+  const currency = useCurrency(region, mine);
+  return (
+    <div className="overflow-hidden rounded-2xl bg-surface shadow-float">
+      <div className="border-b border-ink/10 p-4 sm:px-8 sm:py-5 lg:pr-5">
+        <Months legend={t.legend} label={(n) => `${n} ${t.month(n)}`} months={months} pick={pick} />
+        <Prices t={t} months={months} mine={mine} currency={currency} />
+      </div>
+      <div className="grid grid-cols-1 divide-y divide-ink/10 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+        {(Object.keys(plans) as Plan[]).map((plan) => (
+          <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} mine={mine} currency={currency} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Where the plans stack, a row of the three prices sits under the lengths, so all of them are on the first screen.
-function Prices({ t, months, mine }: { t: T; months: number; mine?: MyPlan | null }) {
+function Prices({ t, months, mine, currency }: { t: T; months: number; mine?: MyPlan | null; currency: Currency }) {
+  const lang = useLang();
   return (
     <ul className="mt-4 grid grid-cols-3 divide-x divide-ink/10 text-center lg:hidden">
       {(Object.keys(plans) as Plan[]).map((plan) => {
-        const { each, credit } = offer(plan, months, mine);
+        const { each, credit } = offer(plan, months, currency, mine);
         return (
           <li key={plan}>
             <a href={`#${plan}`} className="block rounded-xl outline-accent focus-visible:outline-2">
               <span className="block text-[13px] text-ink/70">{t.cards[plan].name}</span>
-              <Rolling value={brl(each)} small tone={credit > 0 ? "text-success-text" : ""} />
+              <Rolling value={money(each, currency, lang)} small tone={credit > 0 ? "text-success-text" : ""} />
               <span className="block text-[12px] text-ink/70">{plan === "free" ? "\u00a0" : t.perMonth}</span>
             </a>
           </li>
@@ -138,8 +160,9 @@ const still = "grid h-12 w-full place-items-center rounded-full border border-in
 
 // One column of the ruled sheet the three plans share: the price and its button, then what you get,
 // led by the two numbers that differ between plans.
-function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t: T; onSale: boolean; mine?: MyPlan | null }) {
+function Tier({ plan, months, t, onSale, mine, currency }: { plan: Plan; months: number; t: T; onSale: boolean; mine?: MyPlan | null; currency: Currency }) {
   const lang = useLang();
+  const show = (cents: number) => money(cents, currency, lang);
   const c = t.cards[plan];
   const free = plan === "free";
   // whoever has Plus is pointed at Pro
@@ -147,8 +170,8 @@ function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t
   const order = Object.keys(plans);
   const current = mine?.plan === plan;
   const included = !!mine && order.indexOf(plan) < order.indexOf(mine.plan);
-  const { each, credit, off, ...paid } = offer(plan, months, mine);
-  const sum = brl(paid.sum);
+  const { each, credit, off, ...paid } = offer(plan, months, currency, mine);
+  const sum = show(paid.sum);
   const list = (lines: string[], from: number, planned = false) => (
     <ul className={`${free ? "mt-6" : "mt-3"} ${planned ? "text-ink/80" : ""} space-y-3 text-[15px] leading-snug`}>
       {lines.map((line, i) => {
@@ -176,13 +199,13 @@ function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t
         <p className="mt-1 text-[15px] text-ink/70">{current && !free ? t.until(planDay(mine.periods[0].until, lang, true)) : plan === "pro" && mine?.plan === "plus" ? t.more(plans.pro.resumes / plans.plus.resumes) : c.who}</p>
 
         <div className="mt-3 flex h-16 items-center gap-2.5">
-          <Rolling value={brl(each)} tone={credit > 0 ? "text-success-text" : ""} />
+          <Rolling value={show(each)} tone={credit > 0 ? "text-success-text" : ""} />
           {!free && (
             <p className="text-[14px] leading-tight text-ink/70">
-              {each < plans[plan].base && (
+              {each < prices[plan][currency].base && (
                 <span className={`block ${credit > 0 ? "text-[18px]" : ""}`}>
                   <span className="sr-only">{t.was} </span>
-                  <s>{brl(plans[plan].base)}</s>
+                  <s>{show(prices[plan][currency].base)}</s>
                 </span>
               )}
               {t.perMonth}
@@ -192,7 +215,7 @@ function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t
         <p className="mt-2 text-[14px] text-ink/70">{free ? t.zero : `${months} ${t.month(months)}: ${t.once(sum)}`}</p>
         {/* the line stays when there's nothing to save, so the buttons keep still and level */}
         <p className="mt-1 flex min-h-7 items-center text-[14px] font-medium text-success-text max-lg:empty:hidden">
-          {credit > 0 ? <span className="rounded-full bg-success/15 px-3 py-1 leading-5">{t.credit(brl(credit))}</span> : off > 0 && t.save(brl(off))}
+          {credit > 0 ? <span className="rounded-full bg-success/15 px-3 py-1 leading-5">{t.credit(show(credit))}</span> : off > 0 && t.save(show(off))}
         </p>
 
         <div className="mt-5">
@@ -219,6 +242,7 @@ function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t
                 <Buy
                   plan={plan}
                   months={months}
+                  currency={currency}
                   label={current ? t.add(months, sum) : credit > 0 || mine?.plan === "plus" ? t.upgrade(sum) : t.get(c.name, sum)}
                   variant={current ? "secondary" : ours ? "primary" : "ink"}
                   t={t}
@@ -261,8 +285,9 @@ function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t
   );
 }
 
-// To Stripe's page, by way of signing in for a visitor. The API sets the price: only the plan and the months are sent.
-function Buy({ plan, months, label, variant, t }: { plan: Plan; months: number; label: string; variant: "primary" | "secondary" | "ink"; t: T }) {
+// To Stripe's page, by way of signing in for a visitor. The API sets the price: only the plan, the months
+// and the currency shown are sent.
+function Buy({ plan, months, currency, label, variant, t }: { plan: Plan; months: number; currency: Currency; label: string; variant: "primary" | "secondary" | "ink"; t: T }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
   // back from Stripe with the browser's own button, the page can come as it was left
@@ -279,7 +304,7 @@ function Buy({ plan, months, label, variant, t }: { plan: Plan; months: number; 
         window.location.assign(`/login?${new URLSearchParams({ redirect_to: `/pricing?months=${months}` })}`);
         return;
       }
-      window.location.assign((await api<{ url: string }>("/checkouts", { method: "POST", body: { plan, months } })).url);
+      window.location.assign((await api<{ url: string }>("/checkouts", { method: "POST", body: { plan, months, currency } })).url);
     } catch (e) {
       setFailed(e instanceof ApiError && e.status !== 502 && e.status !== 503 ? say(e) : t.failed);
       setBusy(false);

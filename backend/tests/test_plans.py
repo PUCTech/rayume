@@ -63,19 +63,19 @@ def hook(client, kind, data, **signing):
 
 
 def session(payment, **over):
-    return {"id": "cs_test_1", "metadata": {"payment": payment.public_id}, "amount_total": payment.amount, "currency": "brl",
+    return {"id": "cs_test_1", "metadata": {"payment": payment.public_id}, "amount_total": payment.amount, "currency": payment.currency,
             "payment_status": "paid", "payment_intent": f"pi_{payment.public_id}", **over}
 
 
-def buy(client, db, user, plan="plus", months=1):
+def buy(client, db, user, plan="plus", months=1, currency="brl"):
     """Checkout, as the site does it. The payment waits for the webhook."""
-    res = client.post("/checkouts", json={"plan": plan, "months": months}, headers=auth(user))
+    res = client.post("/checkouts", json={"plan": plan, "months": months, "currency": currency}, headers=auth(user))
     assert res.status_code == 201, res.text
     return db.scalar(select(Payment).where(Payment.user_id == user.id, Payment.status == "pending"))
 
 
-def pay(client, db, user, plan="plus", months=1):
-    payment = buy(client, db, user, plan, months)
+def pay(client, db, user, plan="plus", months=1, currency="brl"):
+    payment = buy(client, db, user, plan, months, currency)
     assert hook(client, "checkout.session.completed", session(payment)).status_code == 204
     db.refresh(payment)
     return payment
@@ -98,9 +98,11 @@ def wrote(db, user, n, **over):
 
 def test_the_site_shows_the_prices_the_server_charges():
     source = PLANS_TS.read_text()
-    shown = {name: billing.Plan(*map(int, numbers)) for name, *numbers in
-             re.findall(r"(\w+): \{ resumes: (\d+), chat: (\d+), base: (\d+), less: (\d+) \}", source)}
+    shown = {name: billing.Plan(*map(int, numbers)) for name, *numbers in re.findall(r"(\w+): \{ resumes: (\d+), chat: (\d+) \}", source)}
     assert shown == billing.PLANS
+    prices = {name: {currency: billing.Price(*map(int, numbers)) for currency, *numbers in re.findall(r"(\w+): \{ base: (\d+), less: (\d+) \}", line)}
+              for name, line in re.findall(r"(\w+): \{ (brl: .*)", source)}
+    assert prices == {"free": dict.fromkeys(("brl", "eur", "usd"), billing.Price(0, 0)), **billing.PRICES}
     assert int(re.search(r"LEAST = (\d+)", source)[1]) == billing.LEAST
     assert json.loads(re.search(r"MONTHS = (\[.*?\])", source)[1]) == list(range(1, billing.MONTHS + 1))
 
@@ -159,7 +161,7 @@ def test_checkout_sends_our_price_and_gives_nothing_yet(client, db, stripe):
     assert client.get(f"/payments/{payment.public_id}", headers=auth(make_user(db))).status_code == 404
 
 
-@pytest.mark.parametrize("body", [{"plan": "free", "months": 1}, {"plan": "plus", "months": 0}, {"plan": "plus", "months": 7}, {"plan": "plus", "months": 1, "amount": 1}])
+@pytest.mark.parametrize("body", [{"plan": "free", "months": 1}, {"plan": "plus", "months": 0}, {"plan": "plus", "months": 7}, {"plan": "plus", "months": 1, "amount": 1}, {"plan": "plus", "months": 1, "currency": "ars"}])
 def test_the_browser_only_picks_a_plan_and_months(client, db, stripe, body):
     assert client.post("/checkouts", json=body, headers=auth(make_user(db))).status_code == 422
     assert stripe == []
@@ -173,6 +175,39 @@ def test_checkout_describes_the_plan_in_english_too(client, db, stripe):
     assert sent["line_items[0][price_data][product_data][name]"] == "Rayume Plus, 1 month"
     assert sent["line_items[0][price_data][product_data][description]"].startswith("100 tailored resumes and 400 chat messages a month. ")
     assert sent["line_items[0][price_data][product_data][images][0]"].endswith("/pricing/play.webp")
+
+
+@pytest.mark.parametrize("currency, one, six", [("brl", 2490, 6 * 1990), ("eur", 999, 6 * 799), ("usd", 999, 6 * 799)])
+def test_each_region_pays_its_own_price(client, db, stripe, currency, one, six):
+    for months, cents in ((1, one), (6, six)):
+        user = make_user(db)
+        payment = pay(client, db, user, "plus", months, currency)
+        assert (stripe[-1]["line_items[0][price_data][currency]"], stripe[-1]["line_items[0][price_data][unit_amount]"]) == (currency, str(cents))
+        body = plan(client, user)
+        assert (body["plan"], body["currency"], body["payments"][0]["currency"], body["payments"][0]["amount"]) == ("plus", currency, currency, cents)
+        assert payment.status == "paid"
+
+
+def test_a_page_from_before_the_currencies_still_buys_in_reais(client, db, stripe):
+    assert client.post("/checkouts", json={"plan": "plus", "months": 1}, headers=auth(make_user(db))).status_code == 201
+    assert (stripe[0]["line_items[0][price_data][currency]"], stripe[0]["line_items[0][price_data][unit_amount]"]) == ("brl", "2490")
+
+
+def test_a_running_plan_keeps_its_currency_abroad(client, db, stripe):
+    user = make_user(db)
+    first = pay(client, db, user)
+    more = buy(client, db, user, "plus", 1, "usd")
+    assert (more.currency, more.amount) == ("brl", 2290)
+    db.execute(delete(Payment).where(Payment.id == more.id))
+    db.commit()
+    pro = buy(client, db, user, "pro", 1, "eur")
+    assert (pro.currency, pro.amount + pro.credit) == ("brl", 4990) and pro.credit > 2000
+    db.execute(delete(Payment).where(Payment.id == pro.id))
+    first.paid_at -= timedelta(days=32)  # it ran out: the next one is paid where they are now
+    db.commit()
+    assert plan(client, user)["currency"] is None
+    again = buy(client, db, user, "plus", 1, "usd")
+    assert (again.currency, again.amount) == ("usd", 999)
 
 
 def test_no_connection_is_held_while_stripe_answers(client, db, on_sale, monkeypatch):
@@ -218,7 +253,7 @@ def test_the_same_webhook_twice_gives_one_month(client, db, stripe):
     assert abs(ends - payment.paid_at - billing.MONTH) < timedelta(seconds=1)
 
 
-@pytest.mark.parametrize("over", [{"amount_total": 1}, {"currency": "usd"}])
+@pytest.mark.parametrize("over", [{"amount_total": 1}, {"currency": "usd"}, {"currency": "eur"}])
 def test_a_wrong_amount_gives_nothing_and_is_logged(client, db, stripe, over):
     user = make_user(db)
     payment = buy(client, db, user)

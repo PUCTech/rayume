@@ -1306,6 +1306,7 @@ class CheckoutCreate(BaseModel):
 
     plan: Literal["plus", "pro"]
     months: int = Field(ge=1, le=6)
+    currency: Literal["brl", "eur", "usd"] = "brl"
 
 
 class CheckoutOut(BaseModel):
@@ -1318,7 +1319,8 @@ class PaymentOut(BaseModel):
     public_id: str
     plan: Literal["plus", "pro"]
     months: int
-    amount: int  # centavos of a real
+    amount: int  # cents
+    currency: Literal["brl", "eur", "usd"]
     status: Literal["pending", "processing", "paid", "failed", "expired", "refunded", "disputed"]
     created_at: datetime
     paid_at: datetime | None
@@ -1346,7 +1348,8 @@ class PlanOut(BaseModel):
     used: int
     left: int | None
     chat: ChatLeft
-    credit: int  # centavos: what's left of Plus, off the price of a Pro
+    credit: int  # cents: what's left of Plus, off the price of a Pro
+    currency: Literal["brl", "eur", "usd"] | None
     resets_at: datetime
     payments: list[PaymentOut]  # newest first, without the ones never paid
 

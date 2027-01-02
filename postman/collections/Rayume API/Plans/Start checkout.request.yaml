@@ -1,6 +1,6 @@
 $kind: http-request
 description: |-
-  Starts one payment for 1 to 6 months of `plus` or `pro`, at the server's price, and returns the address of Stripe's page for it. Nothing is given until Stripe's webhook says it was paid.
+  Starts one payment for 1 to 6 months of `plus` or `pro`, at the server's price for `currency` (`brl`, `eur` or `usd`; `brl` when left out), and returns the address of Stripe's page for it. Nothing is given until Stripe's webhook says it was paid. While a plan is running, its own currency is used instead.
 
   503 `plans_not_on_sale` without the Stripe keys, 502 `stripe_failed` when Stripe doesn't answer, 429 `rate_limited` past 20 an hour. A price in the body is 422.
 url: "{{baseUrl}}/checkouts"
@@ -12,7 +12,8 @@ body:
   content: |-
     {
       "plan": "plus",
-      "months": 3
+      "months": 3,
+      "currency": "brl"
     }
 scripts:
   - type: afterResponse
