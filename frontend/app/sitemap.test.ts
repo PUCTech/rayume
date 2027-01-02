@@ -24,10 +24,11 @@ describe("sitemap", () => {
 });
 
 describe("robots", () => {
-  it("keeps the signed-in areas out and points at the sitemap", () => {
+  it("lets crawlers read the noindex of signed-in pages and points at the sitemap", () => {
     const { rules, sitemap } = robots();
     const disallow = [rules].flat()[0].disallow;
-    for (const p of ["/home", "/resumes", "/jobs", "/settings", "/onboarding", "/connect", "/api/"]) expect(disallow).toContain(p);
+    for (const p of ["/home", "/resumes", "/jobs", "/settings", "/onboarding", "/connect"]) expect(disallow).not.toContain(p);
+    expect(disallow).toContain("/api/");
     expect(sitemap).toBe("https://rayume.com/sitemap.xml");
   });
 });

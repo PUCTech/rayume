@@ -1,13 +1,13 @@
 import type { MetadataRoute } from "next";
 
-// The signed-in app and the one-time auth pages stay out of search; everything else, assets included, is open.
-// /app is only that page (not /apple-icon). /resumes/ also holds the gallery's sample PDFs and images (public/resumes), which stay crawlable.
+// The signed-in app stays out of search by its own noindex (privateTitle, share.ts), which a crawler must be let in
+// to read: a page blocked here is still indexed, by its address alone, when something links to it.
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/resumes/*."],
-      disallow: ["/home", "/resumes", "/jobs", "/calendar", "/prep", "/settings", "/onboarding", "/app$", "/app/", "/connect", "/forgot-password", "/reset-password", "/verify-email", "/unsubscribe", "/passkey", "/api/"],
+      allow: "/",
+      disallow: ["/reset-password", "/verify-email", "/unsubscribe", "/api/"],
     },
     sitemap: "https://rayume.com/sitemap.xml",
   };

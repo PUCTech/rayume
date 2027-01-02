@@ -47,20 +47,18 @@ export async function listTemplates(): Promise<Template[]> {
   }
 }
 
-// one cached fetch per slug, shared by the page, its metadata and its preview image; null when there's none
+// one cached fetch per slug, shared by the page, its metadata and its preview image; null only when the API says there's none
 export async function findTemplate(slug: string): Promise<TemplateDetail | null> {
   "use cache";
   cacheLife("minutes");
-  try {
-    const res = await fetch(`${api}/templates/${encodeURIComponent(slug)}`);
-    return res.ok ? await res.json() : null;
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${api}/templates/${encodeURIComponent(slug)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`GET /templates/${slug}: ${res.status}`);
+  return res.json();
 }
 
-// One template with its LaTeX source, for the detail page. An unknown slug (or an API we can't reach)
-// renders the 404 page.
+// One template with its LaTeX source, for the detail page. An unknown slug renders the 404 page, which search
+// engines drop; an API we can't reach throws instead, so an outage never takes a real template out of search.
 export async function getTemplate(slug: string): Promise<TemplateDetail> {
   return (await findTemplate(slug)) ?? notFound();
 }
