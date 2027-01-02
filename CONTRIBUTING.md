@@ -27,7 +27,7 @@ Issues are public: leave out your resume, email and anything else personal.
    |---|---|
    | `backend/` | `uv run alembic upgrade head`, then `uv run pytest -q` |
    | `frontend/` | `npm run lint`, `npm test`, `npm run e2e` |
-   | `extension/` | `npm run build`, `npm test`, `npm run e2e` |
+   | `extension/` | `npm test`, `npm run e2e` |
 
 4. Open a pull request to `main`. Keep it to one change, and add screenshots if it changes what people see.
 
@@ -35,6 +35,6 @@ AI tools are fine. You answer for what they write: read it, run it, and be able 
 
 ## Your contribution and its license
 
-Rayume has no open-source license yet. You can read the code here and fork it on GitHub to contribute, but that gives no right to reuse it elsewhere.
+Rayume is under the [GNU AGPL, version 3](LICENSE), and so is what you contribute.
 
-You keep the copyright to what you contribute. By opening a pull request you confirm that it's yours to give, and you let Rayume use, change, distribute and license it as part of the product, including in its paid plans and under a license chosen later.
+You keep the copyright. By opening a pull request you confirm that it's yours to give, and you also let Rayume use, change, distribute and license it under other terms.

@@ -3,9 +3,9 @@
 // a new one here needs its own routing rule. Settle anything marked "confirm" before launch.
 export const legal = {
   // termsUpdated and privacyUpdated: LEGAL_VERSION in the backend's auth.py is the later of the two, saved with each new account.
-  // the Terms: what's left of Plus comes off a Pro; no more sales to who abuses refunds. Accounts made before termsUpdated move over on termsEffective, 30 days later, as the
+  // the Terms: what's left of Plus comes off a Pro; no more sales to who abuses refunds; the code's license (not material, so no new notice). Accounts made before termsUpdated move over on termsEffective, 30 days later, as the
   // Terms' own Changes section promises
-  termsUpdated: "December 26, 2026",
+  termsUpdated: "January 2, 2027",
   termsEffective: "January 25, 2027",
   // the Cookie Policy: the signed-in note in local storage, the gallery's pages of your resume, when we offered a passkey, and how you last signed in
   cookiesUpdated: "December 25, 2026",

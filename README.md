@@ -88,3 +88,13 @@ Tests: `cd backend && uv run pytest -q` and `cd frontend && npm test`.
 The full guide (ports, Postman, the render dispatcher, troubleshooting) is [`postman/documents/Local Docs.md`](postman/documents/Local%20Docs.md). Start with [`docs/PROJECT.md`](docs/PROJECT.md) for the scope and stack.
 
 To report a bug or send a change, read [`CONTRIBUTING.md`](CONTRIBUTING.md). For a security problem, read [`SECURITY.md`](SECURITY.md) first.
+
+## License
+
+Rayume's code is under the [GNU Affero General Public License, version 3](LICENSE). You can use, change and share it, even commercially. If you offer a changed version to others, including as a website, you have to offer them its source under the same license.
+
+These keep their own terms:
+
+- **Resume templates** in `frontend/resumes/`: each belongs to its author, under the license named in the file, in [`seed.py`](backend/src/backend/seed.py) or on the template's page on [rayume.com](https://rayume.com/templates).
+- **Fonts, photos, and other companies' names and logos** belong to their owners.
+- **The Rayume name and logo** aren't covered: give your version another name.
