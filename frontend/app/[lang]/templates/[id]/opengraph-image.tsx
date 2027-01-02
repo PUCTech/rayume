@@ -1,10 +1,11 @@
 import { cacheLife } from "next/cache";
 import { ImageResponse } from "next/og";
 import { Frame, Note, Sheet, Title, contentType, fonts, jpeg, picture, served, size } from "@/app/banner";
-import { findTemplate as fetchTemplate } from "../api";
+import { findTemplate } from "../api";
 
 // The image route is evaluated during build (to collect its metadata), when the API may not be
-// reachable; findTemplate answers null then, so that never fails the build.
+// reachable; null then, so that never fails the build.
+const fetchTemplate = (id: string) => findTemplate(id).catch(() => null);
 
 export async function generateImageMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

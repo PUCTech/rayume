@@ -126,3 +126,21 @@ test("a path with a dot that is no file is a 404, not the home page", async ({ r
   for (const path of ["/wp-login.php", "/nope.txt", "/nope.txt/about", "/.env"]) expect((await request.get(path)).status(), path).toBe(404);
   for (const path of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt", "/googlecd2f2b273f1b7812.html", "/", "/about"]) expect((await request.get(path)).status(), path).toBe(200);
 });
+
+test("every public page links to its Portuguese one, and a click keeps the clean address", async ({ page, request }) => {
+  for (const path of ["/", "/pricing", "/templates/jake"]) expect(await (await request.get(path, { headers: { "accept-language": "en" } })).text(), path).toContain('href="?lang=pt-br"');
+  await open(page, "/pricing");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Português" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await expect(page).toHaveURL(/\/pricing$/);
+  await page.getByRole("contentinfo").getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("pages that stay out of search say so, and crawlers may read it", async ({ request }) => {
+  const robots = await (await request.get("/robots.txt")).text();
+  for (const path of ["/home", "/resumes", "/resumes/new", "/jobs", "/calendar", "/prep/x", "/settings", "/settings/plan", "/onboarding", "/connect", "/passkey", "/forgot-password"]) {
+    expect(robots).not.toContain(`Disallow: /${path.split("/")[1]}`);
+    expect(await (await request.get(path)).text(), path).toContain('<meta name="robots" content="noindex"/>');
+  }
+});
