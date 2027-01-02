@@ -1,4 +1,4 @@
-# Bugs in the MCP connector (backend/src/backend/mcp_server.py). Keep the Tool dropdown in step with its @mcp.tool list.
+# Bugs in the MCP connector (backend/src/backend/mcp_server.py). Keep the Tool dropdown in step with its @mcp.tool list, less the FOR_VIEWS ones.
 name: MCP connector bug report
 description: Rayume in Claude, ChatGPT or another AI app didn't work as it should.
 title: "[MCP] "
@@ -17,37 +17,54 @@ body:
       label: Tool
       description: The Rayume tool the AI called. Most apps show it on the call ("Show resume" is `get_resume_pdf`).
       options:
-        - get_resume_pdf (Show resume)
-        - compare_with_master (Compare with master)
-        - change_resume
-        - create_resume
-        - regenerate_resume
-        - edit_resume
-        - edit_resume_latex
-        - get_resume_latex
-        - set_template
-        - set_resume_style
-        - get_resume
-        - list_resumes
-        - rename_resume
-        - duplicate_resume
-        - list_resume_versions
-        - get_resume_version
-        - restore_resume_version
         - get_profile
         - update_profile
         - list_experiences
         - add_experience
         - update_experience
-        - refine_experience
         - reorder_experiences
         - import_cv
+        - read_github_projects
+        - get_translation
+        - correct_translation
         - list_jobs
         - get_job
         - save_job
-        - mark_applied
+        - update_job
+        - check_fit
+        - prepare_interview
+        - list_asked_skills
+        - list_calendar
+        - add_event
+        - update_event
+        - remove_event
+        - dismiss_follow_up
+        - get_email_brief
+        - record_news
+        - undo_news
+        - show_job_search
+        - show_job
+        - list_resumes
+        - get_resume
+        - get_resume_changes
+        - list_resume_versions
+        - get_tailoring_brief
+        - save_tailored_resume
+        - edit_resume
+        - translate_resume
+        - rename_resume
+        - duplicate_resume
+        - undelete_resume
+        - restore_resume_version
+        - set_template
+        - set_resume_style
+        - get_resume_latex
+        - edit_resume_latex
+        - get_resume_pdf
+        - compare_with_master
         - list_templates
         - get_template
+        - get_plan
         - Connecting Rayume (sign-in, consent)
         - Other or not sure
     validations:
@@ -96,7 +113,7 @@ body:
     id: view
     attributes:
       label: Did a view show?
-      description: Only for tools with a view beside the call (`get_resume_pdf`, `compare_with_master`).
+      description: Only for tools with a view beside the call (`show_job_search`, `show_job`, `get_resume_pdf`, `compare_with_master`).
       options:
         - Not a view tool
         - The view drew

@@ -86,3 +86,5 @@ npm run dev                                       # app on :3000
 Tests: `cd backend && uv run pytest -q` and `cd frontend && npm test`.
 
 The full guide (ports, Postman, the render dispatcher, troubleshooting) is [`postman/documents/Local Docs.md`](postman/documents/Local%20Docs.md). Start with [`docs/PROJECT.md`](docs/PROJECT.md) for the scope and stack.
+
+To report a bug or send a change, read [`CONTRIBUTING.md`](CONTRIBUTING.md). For a security problem, read [`SECURITY.md`](SECURITY.md) first.
