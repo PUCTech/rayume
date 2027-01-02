@@ -1,2 +1,9 @@
 # Blank issues stay open for the team; the extension's report link goes straight to extension-bug.yml; MCP bugs use mcp-bug.yml.
 blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/PUCTech/rayume/security/advisories/new
+    about: Report it privately. Please don't open a public issue.
+  - name: Help with your account or a payment
+    url: https://rayume.com/contact
+    about: Write to us instead, so your details stay private.

@@ -1,0 +1,69 @@
+name: Site bug report
+description: Something on rayume.com didn't work as it should.
+title: "[Site] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. English or Portuguese, either is fine.
+
+        **This issue is public.** Don't paste your email, your resume, a job's full link or anything else personal. Screenshots are welcome; crop or blur what's yours.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What went wrong, and what you expected instead. Include any message the site showed, word for word.
+      placeholder: I clicked Download PDF and nothing happened. I expected the file to download.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a resume
+        2. Click Download PDF
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The address, without any id that is yours.
+      placeholder: rayume.com/resumes
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome on Windows, or Safari on iPhone
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Once so far
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the [open issues](https://github.com/PUCTech/rayume/issues?q=is%3Aissue+label%3Abug) and this one isn't there yet.
+          required: true
+        - label: I left out personal information (email, resume content, full job links).
+          required: true

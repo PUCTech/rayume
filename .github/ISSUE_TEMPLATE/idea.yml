@@ -1,0 +1,24 @@
+name: Idea
+description: Something Rayume should do, or do better.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The moment in your job hunt where Rayume falls short. English or Portuguese. This issue is public, so leave out anything personal.
+      placeholder: After an interview I want to note what they asked, but there's nowhere to put it on the job.
+    validations:
+      required: true
+
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      placeholder: I keep a separate note on my phone.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea (optional)
+      description: What it could look like, or another product that does it well.
