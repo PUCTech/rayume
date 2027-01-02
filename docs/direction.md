@@ -27,6 +27,7 @@
 | Fit score | Stays, on purpose. It's a model's opinion of the match, so it's called "fit", never an ATS score | Raul; the name is proposed |
 | Code mode | Stays, for transparency, in Advanced mode. No new work on it | Raul; "no new work" is proposed |
 | Money | Free, with limits. Plus and Pro are on sale since 2026-12-25, without waiting for the launch or a company ([how](services/README.md#selling-plus-and-pro)). Free and paid differ in two monthly limits, resumes tailored and messages in the home chat, which searches the web freely. Paid means more of both and new features, one payment for 1 to 6 months, never a feature that is free today. Using your own AI (MCP) is on every plan and never counts. Campus is the "enterprise" plan: for schools and student groups, by e-mail | Raul decided to sell now and asked for the page, Claude proposed the numbers |
+| License | AGPL-3.0 for the code: open source, and nobody can run a closed copy. The name, the logo and other people's templates are outside it | Claude proposed, Raul decided |
 | Current users | All people Raul knows, so breaking changes are fine | Raul |
 | Home | Opens on what each job needs next (an interview, a resume to send, a company gone quiet, a job to tailor), one action a line, with the chat under it | Proposed, Raul agreed |
 | Landing page | Raul wants the product to do what it promises. Until it does, a promise is built or removed | Raul; removing is proposed |

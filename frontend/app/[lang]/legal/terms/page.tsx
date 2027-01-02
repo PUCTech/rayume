@@ -192,6 +192,12 @@ const sections = (onSale: boolean): Section[] => [
           personal, revocable, non-transferable right to use it for your own job search, and nothing else.
         </p>
         <p>
+          <strong>The source code is open.</strong> We also publish Rayume&apos;s code{" "}
+          <a href="https://github.com/PUCTech/rayume">on GitHub</a> under the GNU Affero General Public License, version 3. Nothing in these
+          Terms limits what that license lets you do with the code. It doesn&apos;t cover the Rayume name and logo, or access to the
+          Service we run.
+        </p>
+        <p>
           Some resume templates are open-source works by third parties (for example Jake&apos;s Resume under the MIT License, and Awesome
           CV, AltaCV and moderncv under the LaTeX Project Public License). They remain subject to their own licenses, and their authors are
           credited in our source code.

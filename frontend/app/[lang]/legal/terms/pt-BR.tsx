@@ -188,6 +188,11 @@ export const sections = (onSale: boolean): Section[] => [
           intransferível de usá-lo para a sua busca de emprego, e nada além disso.
         </p>
         <p>
+          <strong>O código-fonte é aberto.</strong> Também publicamos o código do Rayume <a href="https://github.com/PUCTech/rayume">no GitHub</a>, sob a GNU Affero General
+          Public License, versão 3. Nada nestes Termos limita o que essa licença permite fazer com o código. Ela não cobre o nome e o logo do Rayume, nem o acesso ao Serviço que
+          operamos.
+        </p>
+        <p>
           Alguns modelos de currículo são obras open source de terceiros (por exemplo o Jake&apos;s Resume, sob a MIT License, e o Awesome CV, o AltaCV e o moderncv, sob a LaTeX
           Project Public License). Eles continuam sujeitos às próprias licenças, e seus autores recebem crédito no nosso código.
         </p>
