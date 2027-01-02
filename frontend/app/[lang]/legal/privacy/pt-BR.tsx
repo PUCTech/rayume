@@ -111,7 +111,7 @@ export const sections: Section[] = [
             ],
             [
               "Pagamentos",
-              "Se você comprar um plano pago: qual plano e por quantos meses, o valor, a data, se foi pago, devolvido ou contestado, e a referência dele na Stripe. Os dados do cartão ou do Pix você informa na página da própria Stripe, e eles nunca chegam até nós. Informamos à Stripe o seu email e o que você está comprando",
+              "Se você comprar um plano pago: qual plano e por quantos meses, o valor e a moeda, a data, se foi pago, devolvido ou contestado, e a referência dele na Stripe. Os dados do cartão ou do Pix você informa na página da própria Stripe, e eles nunca chegam até nós. Informamos à Stripe o seu email e o que você está comprando",
               "Você, quando compra um plano, e a Stripe",
             ],
             [
@@ -162,6 +162,7 @@ export const sections: Section[] = [
             ["Fazer o que você pede por um app de IA que você conecta", "Perfil, conteúdo de carreira, vagas, calendário, notícias das suas candidaturas, apps conectados", "Execução de contrato (art. 7º, V)"],
             ["Receber o pagamento de um plano que você compra, liberar esse plano e devolver o dinheiro quando for o caso", "Pagamentos, seu email", "Execução de contrato (art. 7º, V)"],
             ["Guardar os registros de pagamento que a lei tributária exige", "Pagamentos", "Cumprimento de obrigação legal (art. 7º, II)"],
+            ["Escolher a moeda e os preços que você vê", "O país de onde você visita, obtido do seu endereço IP a cada visita e não guardado", "Legítimo interesse (art. 7º, IX)"],
             ["Responder perguntas feitas no FAQ do site, e limitar quantas cada visitante faz", "Perguntas no FAQ do site", "Legítimo interesse (art. 7º, IX)"],
             ["Mostrar seu perfil público, se você preenchê-lo", "Nome de usuário, nome, profissão, resumo, foto, links", "Execução de contrato (art. 7º, V)"],
             [

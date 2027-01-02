@@ -97,7 +97,7 @@ const sections: Section[] = [
             ],
             [
               "Payments",
-              "If you buy a paid plan: which plan and for how many months, the amount, the date, whether it was paid, refunded or contested, and Stripe's reference for it. You type your card or Pix details on Stripe's own page, and they never reach us. We give Stripe your email address and what you are buying",
+              "If you buy a paid plan: which plan and for how many months, the amount and its currency, the date, whether it was paid, refunded or contested, and Stripe's reference for it. You type your card or Pix details on Stripe's own page, and they never reach us. We give Stripe your email address and what you are buying",
               "You, when you buy a plan, and Stripe",
             ],
             [
@@ -146,6 +146,7 @@ const sections: Section[] = [
             ["Remind you of what's due: in the site for everyone, and by email on a paid plan, until you turn the emails off", "Calendar, job postings, your email address"],
             ["Do what you ask through an AI app you connect", "Profile, career content, job postings, calendar, news about your applications, connected apps"],
             ["Take the payment for a plan you buy, give you that plan, refund you, and keep the records tax law asks for", "Payments, your email address"],
+            ["Choose the currency and prices you see", "The country you visit from, worked out from your IP address on each visit and not stored"],
             ["Answer questions asked in the site's FAQ, and limit how many each visitor asks", "Questions in the site's FAQ"],
             ["Show your public profile, if you fill it in", "Username, name, profession, summary, picture, links"],
             [

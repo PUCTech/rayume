@@ -27,6 +27,7 @@ test("the landing hero's main action fits the first screen too", async ({ page }
 // all three prices show as soon as /pricing loads, on any screen
 for (const [width, height] of [[375, 600], [390, 664], [768, 1024], [1366, 650], [1440, 900]]) {
   test(`every price is on the first screen at ${width}x${height}`, async ({ page }) => {
+    await page.setExtraHTTPHeaders({ "x-vercel-ip-country": "BR" });
     await page.setViewportSize({ width, height });
     await open(page, "/pricing");
     for (const price of ["R$ 0", "R$ 22,90", "R$ 45,90"]) {
@@ -37,6 +38,15 @@ for (const [width, height] of [[375, 600], [390, 664], [768, 1024], [1366, 650],
     }
   });
 }
+
+for (const [country, continent, shown] of [["BR", "SA", "R$\u00a022,90"], ["PT", "EU", "€9.19"], ["GB", "EU", "€9.19"], ["CY", "AS", "€9.19"], ["US", "NA", "US$9.19"], ["AR", "SA", "US$9.19"], ["", "", "US$9.19"]])
+  test(`a visitor from ${country || "nowhere known"} sees ${shown}, and no other currency`, async ({ page }) => {
+    await page.setExtraHTTPHeaders({ "x-vercel-ip-country": country, "x-vercel-ip-continent": continent });
+    await open(page, "/pricing");
+    await expect(page.getByText(shown, { exact: true }).locator("visible=true").first()).toBeVisible();
+    const text = await page.locator("main").innerText();
+    expect(["R$", "US$", "€"].filter((sign) => text.includes(sign))).toEqual([shown.match(/^(R\$|US\$|€)/)![0]]);
+  });
 
 // Safari's Adaptive Dark Mode darkens a page that doesn't say "only light", and leaves dark text on it
 for (const [theme, scheme, bar] of [["light", /only/, "#ffffff"], ["dark", /^dark$/, "#15161b"]] as const) {

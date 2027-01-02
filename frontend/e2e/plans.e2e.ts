@@ -31,8 +31,8 @@ async function webhook(page: Page, type: string, object: object) {
   expect(res.status()).toBe(204);
 }
 
-const paid = (page: Page, payment: string, amount: number) =>
-  webhook(page, "checkout.session.completed", { payment_status: "paid", amount_total: amount, currency: "brl", payment_intent: `pi_${payment}`, metadata: { payment } });
+const paid = (page: Page, payment: string, amount: number, currency = "brl") =>
+  webhook(page, "checkout.session.completed", { payment_status: "paid", amount_total: amount, currency, payment_intent: `pi_${payment}`, metadata: { payment } });
 
 async function tailor(page: Page, times: number) {
   const { access_token } = await (await page.request.post(`${api}/auth/refresh`)).json();
@@ -52,6 +52,33 @@ async function chat(page: Page, times: number) {
 
 test.describe("on sale", () => {
   test.skip(!plans, "needs E2E_PLANS=1");
+  test.use({ extraHTTPHeaders: { "x-vercel-ip-country": "BR", "x-vercel-ip-continent": "SA" } });
+
+  for (const [where, headers, currency, plus, pro, cents] of [
+    ["the US", { "x-vercel-ip-country": "US", "x-vercel-ip-continent": "NA" }, "usd", "US$27.57", "US$55.17", 2757],
+    ["Germany", { "x-vercel-ip-country": "DE", "x-vercel-ip-continent": "EU" }, "eur", "€27.57", "€55.17", 2757],
+  ] as const)
+    test(`from ${where}, what's shown is what's charged, and it stays so back in Brazil`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setExtraHTTPHeaders(headers);
+      await onboard(page);
+      await open(page, "/pricing");
+      await expect(page.getByRole("button", { name: `Get Pro for ${pro}` })).toBeVisible();
+      await expect(page.locator("main")).not.toContainText("R$");
+      const sent = page.waitForRequest((r) => r.url().endsWith("/checkouts") && r.method() === "POST");
+      await page.getByRole("button", { name: `Get Plus for ${plus}` }).click();
+      expect((await sent).postDataJSON()).toEqual({ plan: "plus", months: 3, currency });
+      await page.getByRole("link", { name: "Pay" }).click();
+      await paid(page, new URL(page.url()).searchParams.get("id")!, cents, currency);
+      await expect(page).toHaveURL(/\/home$/, { timeout: 20_000 });
+      await open(page, "/settings/plan");
+      await expect(page.getByRole("listitem").filter({ hasText: "Plus, 3 months" })).toContainText(plus);
+
+      await page.setExtraHTTPHeaders({ "x-vercel-ip-country": "BR", "x-vercel-ip-continent": "SA" });
+      await open(page, "/pricing");
+      await expect(page.getByRole("button", { name: /^Add 3 months for (US\$|€)/ })).toBeVisible();
+      await expect(page.locator("main")).not.toContainText("R$");
+    });
 
   test("Free runs out, Plus is bought, and the count goes on from there", async ({ page }) => {
     test.setTimeout(120_000);

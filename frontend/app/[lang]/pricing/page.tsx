@@ -6,6 +6,7 @@ import { getLang } from "../server-lang";
 import { Questions } from "../(home)/sections/questions";
 import { OwnAi } from "./own-ai";
 import { Pricing } from "./picker";
+import { regionCurrency } from "./region";
 import { questions as text } from "./words";
 
 const soon = shareIn({
@@ -24,7 +25,7 @@ export default async function Page() {
   const onSale = await plansOnSale();
   return (
     <>
-      <Pricing onSale={onSale} seller={legal.owner} />
+      <Pricing onSale={onSale} seller={legal.owner} region={regionCurrency()} />
 
       <OwnAi />
 
